@@ -427,8 +427,8 @@ const figDrum=makeDrum($('#figBtn'),FKEYS.map(k=>({icon:figIcon(k),name:FIG[k].n
   i=>{if(FKEYS[i]!==S.fig)setFigure(FKEYS[i]);return true},()=>FKEYS.indexOf(S.fig));
 // галочка как кнопка барабана: нажатие переключает её, барабан остаётся открытым
 const chk=(id,icon,name)=>({icon:DICON[icon],name,x:1,on:()=>$('#'+id).checked,act(){const c=$('#'+id);c.checked=!c.checked;c.onchange()}});
-// часть фигуры: повторное нажатие (крестик) возвращает «Целиком»
-const shw=(v,icon,name)=>({icon:DICON[icon],name,x:v!=='all',on:()=>S.show===v,act(){$(`#show [data-v="${S.show===v?'all':v}"]`).click()}});
+// часть фигуры: крестик у выбранной; у нижней/верхней он возвращает «Целиком», а «Целиком» — основа, остаётся
+const shw=(v,icon,name)=>({icon:DICON[icon],name,x:1,on:()=>S.show===v,act(){$(`#show [data-v="${S.show===v?'all':v}"]`).click()}});
 const PLANE_ITEMS=[shw('all','all','Целиком'),shw('low','low','Нижняя часть'),shw('up','up','Верхняя часть'),
   chk('oPlane','plane','Плоскость'),chk('oHatch','hatch','Штриховка'),chk('oHidden','hidden','Невидимые линии')];
 const DIMS_ITEMS=[chk('oDims','dims','Размеры сторон'),chk('oAngles','angles','Размеры углов'),
