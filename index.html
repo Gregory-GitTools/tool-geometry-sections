@@ -52,19 +52,13 @@ input[type=number]{width:86px;text-align:right}
 #view .hit:hover+circle:not(.hit){r:7.5}
 #view.hdrag,#view.hdrag .hit{cursor:grabbing}
 /* стрелки поворота по краям чертежа: подпись — грань, которая встанет к зрителю */
-.nav{position:absolute;z-index:5;display:flex;align-items:center;gap:1px;padding:4px 6px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.82);color:var(--ink);font:inherit;font-size:12.5px;font-weight:600;line-height:1.2;cursor:pointer;backdrop-filter:blur(3px)}
-.nav:hover{background:#fff;border-color:#aab3c0}
-.nav:active{background:var(--soft);box-shadow:inset 0 2px 5px rgba(0,0,0,.13)}
-.nav svg{width:16px;height:16px;flex:none;color:var(--plane)}
-#navU,#navD{left:calc((100% - 68px)/2);transform:translateX(-50%);flex-direction:column;width:76px}
-#navU{top:8px}
-#navD{bottom:8px;flex-direction:column-reverse}
-#navD svg{transform:rotate(180deg)}
-#navL,#navR{top:50%;transform:translateY(-50%);flex-direction:column;width:66px}
-#navL{left:8px}
-#navR{right:8px;width:52px;padding:4px 2px}
-#navL svg{transform:rotate(-90deg)}
-#navR svg{transform:rotate(90deg)}
+/* круг видов: крест делит на 4 сектора — грань, которая повернётся к зрителю; в середине «Спереди» */
+#vnav{position:absolute;z-index:5;top:8px;right:76px;width:134px;height:134px;pointer-events:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.18))}
+#vnav g{pointer-events:auto;cursor:pointer}
+#vnav path,#vnav circle{fill:rgba(255,255,255,.9);stroke:#c3cad5;stroke-width:1}
+#vnav g:hover path,#vnav g:hover circle{fill:#fff;stroke:#aab3c0}
+#vnav g:active path,#vnav g:active circle,#vnav .on circle{fill:#dfe3ea}
+#vnav text{font:600 10px system-ui,sans-serif;fill:var(--ink);text-anchor:middle;dominant-baseline:central;pointer-events:none}
 #iso{position:absolute;z-index:5;top:8px;right:8px;width:52px;height:46px;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.82);color:var(--ink);cursor:pointer;backdrop-filter:blur(3px)}
 #iso:hover{background:#fff;border-color:#aab3c0}
 #iso.on{background:var(--soft);box-shadow:inset 0 2px 5px rgba(0,0,0,.13)}
@@ -155,10 +149,7 @@ input[type=number]{width:86px;text-align:right}
     <label><input type="checkbox" id="oPoints" checked> Точки вершин</label>
   </div>
   </div>
-  <button class="nav" id="navU" type="button"><svg viewBox="0 0 16 16"><path d="M8 1.5 14.5 8.5H10.2V14.5H5.8V8.5H1.5Z" fill="currentColor"/></svg><span></span></button>
-  <button class="nav" id="navD" type="button"><svg viewBox="0 0 16 16"><path d="M8 1.5 14.5 8.5H10.2V14.5H5.8V8.5H1.5Z" fill="currentColor"/></svg><span></span></button>
-  <button class="nav" id="navL" type="button"><svg viewBox="0 0 16 16"><path d="M8 1.5 14.5 8.5H10.2V14.5H5.8V8.5H1.5Z" fill="currentColor"/></svg><span></span></button>
-  <button class="nav" id="navR" type="button"><svg viewBox="0 0 16 16"><path d="M8 1.5 14.5 8.5H10.2V14.5H5.8V8.5H1.5Z" fill="currentColor"/></svg><span></span></button>
+  <svg id="vnav" viewBox="-67 -67 134 134"></svg>
 </main>
 <aside id="info">
   <h2 style="margin-top:4px">Сечение в натуральную величину</h2>
@@ -825,22 +816,29 @@ function goView(az,el,zoom=S.zoom){
     if(k===1){S.az=((az%360)+360)%360;S.el=el;S.zoom=zoom}else anim=requestAnimationFrame(step);render()};
   anim=requestAnimationFrame(step);
 }
-// стрелки: у каждого края — грань, нормаль которой ближе всего к этому направлению на экране;
+// круг видов: в каждом секторе — грань, нормаль которой ближе всего к этому направлению на экране;
 // нажатие поворачивает фигуру этой гранью к зрителю
-const CUBE=[{k:'front',n:[1,0,0],t:'Фронт'},{k:'back',n:[-1,0,0],t:'Сзади'},{k:'right',n:[0,1,0],t:'Справа'},{k:'left',n:[0,-1,0],t:'Слева'},{k:'top',n:[0,0,1],t:'Сверху'},{k:'bottom',n:[0,0,-1],t:'Снизу'}];
-const NAV={navU:[0,1],navD:[0,-1],navL:[-1,0],navR:[1,0]};
+const CUBE=[{k:'front',n:[1,0,0],t:'Спереди'},{k:'back',n:[-1,0,0],t:'Сзади'},{k:'right',n:[0,1,0],t:'Справа'},{k:'left',n:[0,-1,0],t:'Слева'},{k:'top',n:[0,0,1],t:'Сверху'},{k:'bottom',n:[0,0,-1],t:'Снизу'}];
+const NAV={U:[0,1,-90],R:[1,0,0],D:[0,-1,90],L:[-1,0,180]};
+{ // сектора круга: от угла c-45° до c+45°, между внешней и внутренней окружностью
+  const R=65,r=24,pt=(rad,deg)=>`${(rad*Math.cos(deg*RAD)).toFixed(2)} ${(rad*Math.sin(deg*RAD)).toFixed(2)}`;
+  $('#vnav').innerHTML=Object.entries(NAV).map(([id,[,,c]])=>{const m=(R+r)/2+1;
+    return `<g id="vn${id}"><path d="M${pt(R,c-45)}A${R} ${R} 0 0 1 ${pt(R,c+45)}L${pt(r,c+45)}A${r} ${r} 0 0 0 ${pt(r,c-45)}Z"/><text x="${(m*Math.cos(c*RAD)).toFixed(1)}" y="${(m*Math.sin(c*RAD)).toFixed(1)}"></text></g>`}).join('')+
+    `<g id="vnC" data-view="front" aria-label="Спереди"><circle r="${r-2}"/><text style="font-size:9px">Спереди</text></g>`;
+}
 function renderNav(r,u){
   for(const[id,[x,y]]of Object.entries(NAV)){
-    const d=add(mul(r,x),mul(u,y)),f=CUBE.reduce((a,b)=>dot(b.n,d)>dot(a.n,d)?b:a),b=$('#'+id);
-    b.dataset.view=f.k;b.lastChild.textContent=f.t;b.setAttribute('aria-label',f.t);
+    const d=add(mul(r,x),mul(u,y)),f=CUBE.reduce((a,b)=>dot(b.n,d)>dot(a.n,d)?b:a),g=$('#vn'+id);
+    g.dataset.view=f.k;g.lastChild.textContent=f.t;g.setAttribute('aria-label',f.t);
   }
+  $('#vnC').classList.toggle('on',nearAz(S.az,TURN)&&Math.abs(S.el)<1e-6);
 }
 function toView(k){
   // сверху/снизу — не меняя стороны, с которой смотрели
   if(k==='top'||k==='bottom')goView(TURN+90*Math.round((S.az-TURN)/90),k==='top'?90:-90);
   else goView(...VIEWS[k]);
 }
-for(const id in NAV)$('#'+id).onclick=e=>toView(e.currentTarget.dataset.view);
+$('#vnav').onclick=e=>{const g=e.target.closest('g');if(g)toView(g.dataset.view)};
 $('#iso').onclick=()=>goView(45,ISO_EL,1);
 new ResizeObserver(()=>{render();renderInfo()}).observe(document.body);
 
