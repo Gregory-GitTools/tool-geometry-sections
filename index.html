@@ -577,7 +577,9 @@ function render(){
   $('#iso').classList.toggle('on',nearAz(S.az,45)&&Math.abs(S.el-ISO_EL)<1e-6&&S.zoom===1);
   renderNav(r,u);
   const sc=S.zoom*Math.min(W,H)*0.40/body.radius,C=body.center;
-  const P=p=>{const d=sub(p,C);return[W/2+dot(d,r)*sc,H/2-dot(d,u)*sc]};
+  // высокое окно (телефон): фигура ниже круга видов, если снизу есть место
+  const R0=Math.min(W,H)*0.40,cy=Math.max(H/2,Math.min(H-R0-8,150+R0));
+  const P=p=>{const d=sub(p,C);return[W/2+dot(d,r)*sc,cy-dot(d,u)*sc]};
   const pt=a=>a[0].toFixed(1)+' '+a[1].toFixed(1);
   const M=piece||body,front=M.F.map(f=>dot(f.n,w)>1e-9);
   let h=`<defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="rgba(217,72,15,.13)"/><line x1="0" y1="0" x2="0" y2="7" stroke="rgba(217,72,15,.55)" stroke-width="1.3"/></pattern></defs>`;
