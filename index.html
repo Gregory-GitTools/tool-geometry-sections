@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Сечения фигур — изометрия</title>
+<style>
+:root{--ink:#1d2430;--muted:#6b7280;--line:#d8dde5;--accent:#d9480f;--plane:#2563eb;--bg:#f6f7f9;--soft:#eef1f5}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+.app{display:grid;grid-template-columns:310px 1fr 330px;height:100vh}
+aside{overflow-y:auto;scrollbar-gutter:stable;padding:12px 14px 20px;background:#fff;border-right:1px solid var(--line)}
+#info{border-right:0;border-left:1px solid var(--line)}
+main{position:relative;min-width:0;min-height:0}
+#view{width:100%;height:100%;display:block;cursor:grab;touch-action:none;user-select:none}
+#view.drag{cursor:grabbing}
+h1{font-size:17px;margin:2px 0 6px}
+h2{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:18px 0 8px;font-weight:600}
+select,input[type=number]{font:inherit;color:inherit;border:1px solid var(--line);border-radius:7px;padding:5px 7px;background:#fff;width:100%}
+input[type=number]{width:86px;text-align:right}
+.row{display:flex;align-items:center;gap:8px;margin:5px 0;min-height:32px}
+.row label{flex:1}
+.row.derived label{color:var(--muted)}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;font:inherit;padding:6px 4px;border:0;background:#fff;color:var(--ink);cursor:pointer;border-left:1px solid var(--line)}
+.seg button:first-child{border-left:0}
+.seg button.on{background:var(--soft);box-shadow:inset 0 2px 5px rgba(0,0,0,.13);font-weight:600}
+.seg button:disabled{color:#b6bcc6;cursor:default}
+.sl{display:grid;grid-template-columns:1fr 70px;gap:2px 8px;align-items:center;margin:7px 0}
+.sl label{grid-column:1/3;display:flex;justify-content:space-between}
+.sl input[type=range]{width:100%}
+.sl input[type=number]{width:70px}
+.pt{display:grid;grid-template-columns:22px 1fr 92px;gap:4px 8px;align-items:center;margin:8px 0}
+.pt b{color:var(--plane);text-align:center}
+.pt input[type=range]{grid-column:2/3;width:100%}
+.pt output{font-size:12.5px;color:var(--muted);text-align:right;white-space:nowrap}
+.pt input:disabled{opacity:.35}
+.checks label{display:flex;align-items:center;gap:8px;margin:5px 0;cursor:pointer}
+.planebox{display:grid}
+.planebox>div{grid-area:1/1}
+.planebox>.off{visibility:hidden}
+#iso{position:absolute;top:12px;right:12px;font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
+#iso.on{background:var(--soft);box-shadow:inset 0 2px 5px rgba(0,0,0,.13);font-weight:600}
+#shape{width:100%;height:250px;display:block;background:var(--bg);border-radius:10px}
+#facts{margin-top:10px}
+#facts .big{font-size:16px;font-weight:600;margin:4px 0 8px}
+#facts table{width:100%;border-collapse:collapse}
+#facts td{padding:3px 0;border-bottom:1px solid var(--soft);vertical-align:top}
+#facts td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#facts .sub{color:var(--muted);font-size:12.5px}
+#facts .warn{color:var(--accent)}
+.lab{font:italic 600 15px "Times New Roman",Georgia,serif;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.dim{font:600 12px system-ui,sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3.5px;stroke-linejoin:round;fill:var(--accent)}
+@media (max-width:1050px){.app{grid-template-columns:1fr;height:auto}main{height:72vh}aside{border:0}#info{border:0}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <h1>Сечения фигур</h1>
+  <h2>Фигура</h2>
+  <select id="fig"></select>
+  <h2>Размеры</h2>
+  <div id="params"></div>
+  <h2>Показ</h2>
+  <div class="seg" id="show">
+    <button data-v="all" class="on">Целиком</button>
+    <button data-v="low">Нижняя часть</button>
+    <button data-v="up">Верхняя часть</button>
+  </div>
+  <div class="checks">
+    <label><input type="checkbox" id="oPlane" checked> Плоскость</label>
+    <label><input type="checkbox" id="oHidden" checked> Невидимые линии</label>
+    <label><input type="checkbox" id="oLabels" checked> Обозначения вершин</label>
+    <label><input type="checkbox" id="oDims" checked> Размеры сечения на чертеже</label>
+  </div>
+  <h2>Секущая плоскость</h2>
+  <div class="seg" id="pmode">
+    <button data-v="ang" class="on">Наклон и высота</button>
+    <button data-v="pts">Через 3 точки</button>
+  </div>
+  <div class="planebox">
+    <div id="angBox">
+      <div class="sl"><label>Наклон к основанию α, °</label><input type="range" id="al" min="0" max="90" step="0.5"><input type="number" id="alN" min="0" max="90" step="0.5"></div>
+      <div class="sl"><label>Поворот φ, °</label><input type="range" id="ph" min="0" max="360" step="1"><input type="number" id="phN" min="0" max="360" step="1"></div>
+      <div class="sl"><label>Высота на оси h</label><input type="range" id="hh" step="0.01"><input type="number" id="hhN" step="0.1"></div>
+      <div class="sl"><label>Сдвиг от оси</label><input type="range" id="ss" step="0.01"><input type="number" id="ssN" step="0.1"></div>
+    </div>
+    <div id="ptsBox" class="off"></div>
+  </div>
+</aside>
+<main>
+  <svg id="view"></svg>
+  <button id="iso" class="on">Изометрия</button>
+</main>
+<aside id="info">
+  <h2 style="margin-top:4px">Сечение в натуральную величину</h2>
+  <svg id="shape"></svg>
+  <div id="facts"></div>
+</aside>
+</div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const len=a=>Math.hypot(a[0],a[1],a[2]);
+const norm=a=>{const l=len(a)||1;return[a[0]/l,a[1]/l,a[2]/l]};
+const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+const RAD=Math.PI/180, ISO_EL=Math.asin(1/Math.sqrt(3))/RAD;
+const fmt=(x,dp=2)=>{if(!isFinite(x))return '—';let s=(Math.round(x*10**dp)/10**dp).toFixed(dp);if(s.includes('.'))s=s.replace(/0+$/,'').replace(/\.$/,'');if(s==='-0')s='0';return s.replace('.',',')};
+const SEG=720, TURN=15; // TURN — разворот фигуры в изометрии, иначе у куба совпадают вершины
+ // сегментов у тел вращения
+const BASE='ABCDEFGH', SECL='KLMNPQRTUVWXYZ';
+
+/* ---------- построение тел ---------- */
+function newell(V,idx){const n=[0,0,0];for(let i=0;i<idx.length;i++){const a=V[idx[i]],b=V[idx[(i+1)%idx.length]];n[0]+=(a[1]-b[1])*(a[2]+b[2]);n[1]+=(a[2]-b[2])*(a[0]+b[0]);n[2]+=(a[0]-b[0])*(a[1]+b[1])}return n}
+function centroid(P){const c=[0,0,0];for(const p of P){c[0]+=p[0];c[1]+=p[1];c[2]+=p[2]}return mul(c,1/P.length)}
+// грани ориентируются наружу автоматически (тело выпуклое)
+function finish(V,F,extra={}){
+  const c=centroid(V);
+  for(const f of F){
+    let n=newell(V,f.v);const fc=centroid(f.v.map(i=>V[i]));
+    if(dot(n,sub(fc,c))<0){f.v.reverse();n=mul(n,-1)}
+    f.n=norm(n);f.d=dot(f.n,fc);
+  }
+  const em=new Map(),E=[];
+  F.forEach((f,fi)=>{for(let k=0;k<f.v.length;k++){const a=f.v[k],b=f.v[(k+1)%f.v.length];const i=Math.min(a,b),j=Math.max(a,b),key=i+','+j;
+    let e=em.get(key);if(!e){e={a:i,b:j,faces:[]};em.set(key,e);E.push(e)}e.faces.push(fi)}});
+  return Object.assign({V,F,E},extra);
+}
+function bounds(m){
+  const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
+  for(const p of m.V)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],p[k]);hi[k]=Math.max(hi[k],p[k])}
+  m.center=mul(add(lo,hi),.5);m.radius=Math.max(...m.V.map(p=>len(sub(p,m.center))));m.H=hi[2];m.size=m.radius*2;
+  return m;
+}
+const ngon=(n,R,z,start=-Math.PI/2+Math.PI/n)=>Array.from({length:n},(_,k)=>{const t=start+2*Math.PI*k/n;return[R*Math.cos(t),R*Math.sin(t),z]});
+const idx=n=>[...Array(n).keys()];
+function prismMesh(bot,top,g,lab){
+  const n=bot.length,V=[...bot,...top];
+  const F=[{v:idx(n),g:null},{v:idx(n).map(i=>i+n),g:null}];
+  for(let i=0;i<n;i++){const j=(i+1)%n;F.push({v:[i,j,j+n,i+n],g})}
+  const L=lab?[...BASE.slice(0,n)]:[];
+  return bounds(finish(V,F,{labels:lab?[...L,...L.map(c=>c+'₁')]:[],defPts:lab?[{e:[0,n],t:.5},{v:1},{v:n-1}]:null,curved:!lab}));
+}
+function pyramidMesh(bot,apex,g,lab,apexName='S'){
+  const n=bot.length,V=[...bot,apex];
+  const F=[{v:idx(n),g:null}];
+  for(let i=0;i<n;i++)F.push({v:[i,(i+1)%n,n],g});
+  return bounds(finish(V,F,{labels:lab?[...BASE.slice(0,n),apexName]:[],defPts:lab?[{e:[0,n],t:.5},{v:1},{v:n-1}]:null,curved:!lab}));
+}
+function sphereMesh(R,lat=72,lon=144){
+  const V=[[0,0,2*R]];
+  for(let k=1;k<lat;k++){const t=Math.PI*k/lat;for(let i=0;i<lon;i++){const p=2*Math.PI*i/lon;V.push([R*Math.sin(t)*Math.cos(p),R*Math.sin(t)*Math.sin(p),R+R*Math.cos(t)])}}
+  V.push([0,0,0]);const S=V.length-1,ring=(k,i)=>1+(k-1)*lon+(i%lon),F=[];
+  for(let i=0;i<lon;i++){
+    F.push({v:[0,ring(1,i),ring(1,i+1)],g:'s'});
+    for(let k=1;k<lat-1;k++)F.push({v:[ring(k,i),ring(k+1,i),ring(k+1,i+1),ring(k,i+1)],g:'s'});
+    F.push({v:[ring(lat-1,i),S,ring(lat-1,i+1)],g:'s'});
+  }
+  return bounds(finish(V,F,{labels:[],defPts:null,curved:true,sphere:{c:[0,0,R],R}}));
+}
+function boxMesh(a,b,c){
+  const B=[[b/2,-a/2,0],[b/2,a/2,0],[-b/2,a/2,0],[-b/2,-a/2,0]];
+  return prismMesh(B,B.map(p=>[p[0],p[1],c]),null,true);
+}
+function slantMesh(a,b,g,l,be){
+  const AB=[0,a,0],AD=[-b*Math.sin(g*RAD),b*Math.cos(g*RAD),0],lat=[0,l*Math.cos(be*RAD),l*Math.sin(be*RAD)];
+  let B=[[0,0,0],AB,add(AB,AD),AD];
+  const sh=add(centroid(B),[lat[0]/2,lat[1]/2,0]);sh[2]=0;
+  B=B.map(p=>sub(p,sh));
+  return prismMesh(B,B.map(p=>add(p,lat)),null,true);
+}
+const Rn=(n,a)=>a/(2*Math.sin(Math.PI/n)), rn=(n,a)=>a/(2*Math.tan(Math.PI/n));
+const deg=x=>x/RAD;
+
+/* параметры: v — значение по умолчанию; производные (get/set) пересчитываются через базовые */
+const FIG={
+  cube:{name:'Куб',params:[{k:'a',l:'Ребро a',v:4}],build:p=>boxMesh(p.a,p.a,p.a)},
+  box:{name:'Прямоугольный параллелепипед',params:[{k:'a',l:'Длина AB = a',v:5},{k:'b',l:'Ширина AD = b',v:3},{k:'c',l:'Высота AA₁ = c',v:4}],build:p=>boxMesh(p.a,p.b,p.c)},
+  slant:{name:'Наклонный параллелепипед',params:[{k:'a',l:'AB = a',v:5},{k:'b',l:'AD = b',v:3},{k:'g',l:'Угол BAD, °',v:70,min:10,max:170},{k:'l',l:'Боковое ребро AA₁',v:4},{k:'be',l:'Наклон ребра к основанию, °',v:60,min:10,max:90}],build:p=>slantMesh(p.a,p.b,p.g,p.l,p.be)},
+  prism:{name:'Правильная призма',params:[{k:'n',l:'Число сторон основания',v:3,int:1,min:3,max:8},{k:'a',l:'Сторона основания a',v:4},{k:'h',l:'Высота h',v:5}],build:p=>prismMesh(ngon(p.n,Rn(p.n,p.a),0),ngon(p.n,Rn(p.n,p.a),p.h),null,true)},
+  pyramid:{name:'Правильная пирамида',params:[
+    {k:'n',l:'Число сторон основания',v:4,int:1,min:3,max:8},{k:'a',l:'Сторона основания a',v:4},{k:'h',l:'Высота SO = h',v:5},
+    {k:'L',l:'Боковое ребро',get:p=>Math.hypot(p.h,Rn(p.n,p.a)),set:(p,x)=>x>Rn(p.n,p.a)&&(p.h=Math.sqrt(x*x-Rn(p.n,p.a)**2))},
+    {k:'ap',l:'Апофема',get:p=>Math.hypot(p.h,rn(p.n,p.a)),set:(p,x)=>x>rn(p.n,p.a)&&(p.h=Math.sqrt(x*x-rn(p.n,p.a)**2))},
+    {k:'fi',l:'Угол боковой грани с основанием, °',get:p=>deg(Math.atan(p.h/rn(p.n,p.a))),set:(p,x)=>x>0&&x<90&&(p.h=rn(p.n,p.a)*Math.tan(x*RAD))},
+    {k:'ps',l:'Угол бокового ребра с основанием, °',get:p=>deg(Math.atan(p.h/Rn(p.n,p.a))),set:(p,x)=>x>0&&x<90&&(p.h=Rn(p.n,p.a)*Math.tan(x*RAD))}],
+    build:p=>pyramidMesh(ngon(p.n,Rn(p.n,p.a),0),[0,0,p.h],null,true)},
+  tetra:{name:'Правильный тетраэдр',params:[{k:'a',l:'Ребро a',v:5}],build:p=>pyramidMesh(ngon(3,p.a/Math.sqrt(3),0),[0,0,p.a*Math.sqrt(2/3)],null,true,'D')},
+  frustum:{name:'Усечённая пирамида',params:[{k:'n',l:'Число сторон основания',v:4,int:1,min:3,max:8},{k:'a',l:'Сторона нижнего основания',v:5},{k:'b',l:'Сторона верхнего основания',v:2.5},{k:'h',l:'Высота h',v:4},
+    {k:'fi',l:'Угол боковой грани с основанием, °',get:p=>deg(Math.atan2(p.h,rn(p.n,p.a)-rn(p.n,p.b))),set:(p,x)=>x>0&&x<180&&Math.abs(x-90)>1e-9&&(p.h=(rn(p.n,p.a)-rn(p.n,p.b))*Math.tan(x*RAD))>0}],
+    build:p=>prismMesh(ngon(p.n,Rn(p.n,p.a),0),ngon(p.n,Rn(p.n,p.b),p.h),null,true)},
+  cylinder:{name:'Цилиндр',params:[{k:'r',l:'Радиус r',v:2.5},{k:'h',l:'Высота h',v:5}],build:p=>prismMesh(ngon(SEG,p.r,0,0),ngon(SEG,p.r,p.h,0),'s',false)},
+  cone:{name:'Конус',params:[{k:'r',l:'Радиус основания r',v:2.5},{k:'h',l:'Высота h',v:5},
+    {k:'l',l:'Образующая l',get:p=>Math.hypot(p.r,p.h),set:(p,x)=>x>p.r&&(p.h=Math.sqrt(x*x-p.r*p.r))},
+    {k:'fi',l:'Угол образующей с основанием, °',get:p=>deg(Math.atan(p.h/p.r)),set:(p,x)=>x>0&&x<90&&(p.h=p.r*Math.tan(x*RAD))}],
+    build:p=>Object.assign(pyramidMesh(ngon(SEG,p.r,0,0),[0,0,p.h],'s',false),{slant:Math.atan(p.h/p.r)})},
+  fcone:{name:'Усечённый конус',params:[{k:'R',l:'Радиус нижнего основания R',v:3},{k:'r',l:'Радиус верхнего основания r',v:1.5},{k:'h',l:'Высота h',v:4},
+    {k:'l',l:'Образующая l',get:p=>Math.hypot(p.R-p.r,p.h),set:(p,x)=>x>Math.abs(p.R-p.r)&&(p.h=Math.sqrt(x*x-(p.R-p.r)**2))}],
+    build:p=>Object.assign(prismMesh(ngon(SEG,p.R,0,0),ngon(SEG,p.r,p.h,0),'s',false),{slant:Math.atan2(p.h,p.R-p.r)})},
+  sphere:{name:'Шар',params:[{k:'R',l:'Радиус R',v:3}],build:p=>sphereMesh(p.R)},
+};
+
+/* ---------- состояние ---------- */
+const S={fig:'cube',p:{},mode:'ang',ang:{al:30,ph:45,h:2,s:0},pts:[],show:'all',az:45,el:ISO_EL,zoom:1};
+let body,plane,sec,piece;
+
+/* ---------- сечение и отсечение ---------- */
+function makePlane(){
+  if(S.mode==='pts'&&!body.curved){
+    const P=S.pts.map(ptPos);
+    let n=cross(sub(P[1],P[0]),sub(P[2],P[0]));
+    if(len(n)<1e-9*body.size*body.size)return{bad:true};
+    n=norm(n);if(n[2]<-1e-12||(Math.abs(n[2])<1e-12&&(n[0]<0||(n[0]===0&&n[1]<0))))n=mul(n,-1);
+    return{n,d:dot(n,P[0]),P};
+  }
+  const {al,ph,h,s}=S.ang,a=al*RAD,f=ph*RAD;
+  const n=[Math.sin(a)*Math.cos(f),Math.sin(a)*Math.sin(f),Math.cos(a)];
+  return{n,d:dot(n,[s*Math.cos(f),s*Math.sin(f),h])};
+}
+function ptPos(sp){return sp.v!==undefined?body.V[sp.v]:lerp(body.V[sp.e[0]],body.V[sp.e[1]],sp.t)}
+function section(m,pl){
+  const eps=1e-9*m.size,{n,d}=pl;
+  const s=m.V.map(p=>{const v=dot(n,p)-d;return Math.abs(v)<eps?0:v});
+  const pts=[];
+  s.forEach((v,i)=>{if(v===0)pts.push({p:m.V[i],src:{v:i}})});
+  for(const e of m.E)if(s[e.a]*s[e.b]<0){const t=s[e.a]/(s[e.a]-s[e.b]);pts.push({p:lerp(m.V[e.a],m.V[e.b],t),src:{e:[e.a,e.b],t}})}
+  const res={s,pts:[]};
+  if(pts.length<3)return res;
+  // w — горизонталь плоскости, u — линия наибольшего ската
+  let w=cross([0,0,1],n);if(len(w)<1e-6)w=[0,1,0];w=norm(w);const u=norm(cross(n,w));
+  const c=centroid(pts.map(q=>q.p));
+  for(const q of pts){q.x=dot(sub(q.p,c),w);q.y=dot(sub(q.p,c),u)}
+  pts.sort((A,B)=>Math.atan2(A.y,A.x)-Math.atan2(B.y,B.x));
+  const out=[];for(const q of pts)if(!out.length||Math.hypot(q.x-out[out.length-1].x,q.y-out[out.length-1].y)>eps*10)out.push(q);
+  if(out.length>2&&Math.hypot(out[0].x-out[out.length-1].x,out[0].y-out[out.length-1].y)<eps*10)out.pop();
+  let area=0;for(let i=0;i<out.length;i++){const a=out[i],b=out[(i+1)%out.length];area+=a.x*b.y-b.x*a.y}
+  if(Math.abs(area)/2<1e-6*m.size*m.size)return res;
+  return Object.assign(res,{pts:out,c,w,u,area:Math.abs(area)/2});
+}
+function clip(m,s,sign,sc){
+  const ss=s.map(x=>x*sign),map=new Map(),V=[];
+  const vi=i=>{const k='v'+i;if(!map.has(k)){map.set(k,V.length);V.push(m.V[i])}return map.get(k)};
+  const ei=(i,j)=>{const a=Math.min(i,j),b=Math.max(i,j),k='e'+a+','+b;if(!map.has(k)){map.set(k,V.length);V.push(lerp(m.V[a],m.V[b],ss[a]/(ss[a]-ss[b])))}return map.get(k)};
+  const F=[];
+  for(const f of m.F){
+    const L=f.v,out=[];let allZero=true;
+    for(let k=0;k<L.length;k++){const i=L[k],j=L[(k+1)%L.length];
+      if(ss[i]!==0)allZero=false;
+      if(ss[i]<=0)out.push(vi(i));
+      if(ss[i]*ss[j]<0)out.push(ei(i,j));
+    }
+    if(!allZero&&out.length>=3)F.push({v:out,g:f.g});
+  }
+  if(sc.pts.length>=3)F.push({v:sc.pts.map(q=>q.src.v!==undefined?vi(q.src.v):ei(q.src.e[0],q.src.e[1])),g:null,sec:true});
+  if(F.length<2)return null;
+  const r=finish(V,F);r.keep=ss.map(x=>x<=0);return r;
+}
+
+/* ---------- панель параметров ---------- */
+function buildFigSelect(){
+  $('#fig').innerHTML=Object.entries(FIG).map(([k,f])=>`<option value="${k}">${f.name}</option>`).join('');
+  $('#fig').value=S.fig;
+  $('#fig').onchange=e=>{setFigure(e.target.value)};
+}
+function setFigure(k){
+  S.fig=k;$('#fig').value=k;S.p={};for(const q of FIG[k].params)if(!q.get)S.p[q.k]=q.v;
+  buildParams();rebuildBody(true);
+}
+function buildParams(){
+  const box=$('#params');box.innerHTML='';
+  for(const q of FIG[S.fig].params){
+    const row=document.createElement('div');row.className='row'+(q.get?' derived':'');
+    row.innerHTML=`<label>${q.l}</label><input type="number" step="${q.int?1:0.1}" ${q.min!=null?`min="${q.min}"`:'min="0"'} ${q.max!=null?`max="${q.max}"`:''}>`;
+    const inp=row.querySelector('input');inp.dataset.k=q.k;
+    inp.addEventListener('input',()=>{
+      const x=parseFloat(inp.value.replace(',','.'));if(!isFinite(x))return;
+      const p={...S.p};
+      if(q.get){if(!q.set(p,x))return}
+      else{if(x<=0||(q.min!=null&&x<q.min)||(q.max!=null&&x>q.max)||(q.int&&x!==Math.round(x)))return;p[q.k]=x}
+      if(S.fig==='frustum'&&p.b>=p.a)return;
+      S.p=p;refreshParams(inp);rebuildBody(q.k==='n');
+    });
+    inp.addEventListener('change',()=>refreshParams(null));
+    box.appendChild(row);
+  }
+  refreshParams(null);
+}
+function refreshParams(except){
+  for(const inp of $('#params').querySelectorAll('input')){
+    if(inp===except)continue;
+    const q=FIG[S.fig].params.find(z=>z.k===inp.dataset.k);
+    const v=q.get?q.get(S.p):S.p[q.k];
+    inp.value=q.int?v:fmt(v,3).replace(',','.');
+  }
+}
+
+/* ---------- плоскость ---------- */
+const sliders=[['al','al'],['ph','ph'],['hh','h'],['ss','s']];
+function syncSliders(){
+  $('#hh').min=0;$('#hh').max=+(body.H).toFixed(2);$('#hhN').min=0;$('#hhN').max=$('#hh').max;
+  const R=Math.ceil(body.radius*100)/100;$('#ss').min=-R;$('#ss').max=R;$('#ssN').min=-R;$('#ssN').max=R;
+  for(const [id,k] of sliders){$('#'+id).value=S.ang[k];$('#'+id+'N').value=+S.ang[k].toFixed(2)}
+}
+for(const [id,k] of sliders){
+  $('#'+id).addEventListener('input',e=>{S.ang[k]=+e.target.value;$('#'+id+'N').value=+S.ang[k].toFixed(2);update()});
+  $('#'+id+'N').addEventListener('input',e=>{const x=parseFloat(e.target.value);if(!isFinite(x))return;S.ang[k]=x;$('#'+id).value=x;update()});
+}
+function edgeList(){return body.E.filter(e=>body.labels[e.a]&&body.labels[e.b]&&e.faces.length===2).map(e=>({e:[e.a,e.b],name:body.labels[e.a]+body.labels[e.b]}))}
+function buildPts(){
+  const box=$('#ptsBox');box.innerHTML='';
+  if(body.curved){box.innerHTML='';return}
+  const E=edgeList();
+  S.pts.forEach((sp,i)=>{
+    const row=document.createElement('div');row.className='pt';
+    row.innerHTML=`<b>${i+1}</b><select>
+      <optgroup label="Вершина">${body.labels.map((l,j)=>`<option value="v${j}">${l}</option>`).join('')}</optgroup>
+      <optgroup label="Точка на ребре">${E.map(x=>`<option value="e${x.e[0]},${x.e[1]}">${x.name}</option>`).join('')}</optgroup></select>
+      <output></output><input type="range" min="0" max="1" step="0.01">`;
+    const sel=row.querySelector('select'),rng=row.querySelector('input'),out=row.querySelector('output');
+    const show=()=>{const p=S.pts[i];sel.value=p.v!==undefined?'v'+p.v:'e'+p.e.join(',');rng.disabled=p.v!==undefined;rng.value=p.t??.5;
+      out.textContent=p.v!==undefined?'':`${body.labels[p.e[0]]}X = ${fmt(p.t*len(sub(body.V[p.e[1]],body.V[p.e[0]])))}`};
+    sel.onchange=()=>{const v=sel.value;S.pts[i]=v[0]==='v'?{v:+v.slice(1)}:{e:v.slice(1).split(',').map(Number),t:+rng.value||.5};show();update()};
+    rng.oninput=()=>{S.pts[i].t=+rng.value;show();update()};
+    show();box.appendChild(row);
+  });
+}
+function setMode(m){
+  if(m==='ang'&&S.mode==='pts'&&plane&&!plane.bad){ // перенести текущую плоскость в углы
+    const n=plane.n,al=deg(Math.acos(Math.min(1,Math.abs(n[2]))));
+    let ph=deg(Math.atan2(n[1],n[0]));if(ph<0)ph+=360;
+    const sa=Math.sin(al*RAD),ca=Math.cos(al*RAD);let h,s=0;
+    if(ca>1e-6){h=plane.d/ca;if(h<0||h>body.H){h=Math.min(body.H,Math.max(0,h));s=sa>1e-6?(plane.d-ca*h)/sa:0}}else{h=body.H/2;s=plane.d}
+    S.ang={al:Math.round(al*10)/10,ph:Math.round(ph),h,s};
+  }
+  S.mode=m;
+  for(const b of $('#pmode').children)b.classList.toggle('on',b.dataset.v===m);
+  $('#angBox').classList.toggle('off',m!=='ang');$('#ptsBox').classList.toggle('off',m!=='pts');
+  syncSliders();update();
+}
+$('#pmode').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled)setMode(b.dataset.v)};
+$('#show').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.show=b.dataset.v;for(const x of $('#show').children)x.classList.toggle('on',x===b);update()};
+for(const id of ['oPlane','oHidden','oLabels','oDims'])$('#'+id).onchange=render;
+
+function rebuildBody(reset){
+  body=FIG[S.fig].build(S.p);
+  if(reset){S.ang.h=+(body.H/2).toFixed(2);S.ang.s=0;S.pts=body.defPts?body.defPts.map(x=>({...x})):[]}
+  else{S.ang.h=Math.min(S.ang.h,body.H);if(S.pts.length&&S.pts.some(p=>(p.v??Math.max(...p.e))>=body.V.length))S.pts=body.defPts.map(x=>({...x}))}
+  $('#pmode').children[1].disabled=body.curved;
+  if(body.curved&&S.mode==='pts')S.mode='ang';
+  buildPts();setMode(S.mode);
+}
+function update(){
+  plane=makePlane();
+  sec=plane.bad?{pts:[],s:[]}:section(body,plane);
+  piece=null;
+  if(S.show!=='all'&&!plane.bad)piece=clip(body,sec.s,S.show==='low'?1:-1,sec);
+  render();renderInfo();
+}
+
+/* ---------- изометрический чертёж ---------- */
+const svg=$('#view');
+function camera(){
+  const a=(S.az-TURN)*RAD,e=S.el*RAD;
+  const w=[Math.cos(e)*Math.cos(a),Math.cos(e)*Math.sin(a),Math.sin(e)];
+  const r=[-Math.sin(a),Math.cos(a),0],u=cross(w,r);
+  return{w,r,u};
+}
+function chains(segs){
+  const adj=new Map();segs.forEach((s,i)=>{for(const v of s){if(!adj.has(v))adj.set(v,[]);adj.get(v).push(i)}});
+  const used=new Uint8Array(segs.length),out=[];
+  const order=[...adj.keys()].sort((x,y)=>(adj.get(y).length%2)-(adj.get(x).length%2));
+  for(const st of order)for(const si of adj.get(st)){
+    if(used[si])continue;const line=[st];let cur=st,s=si;
+    while(s!==undefined){used[s]=1;const[a,b]=segs[s];cur=a===cur?b:a;line.push(cur);s=adj.get(cur).find(k=>!used[k])}
+    out.push(line);
+  }
+  return out;
+}
+function onFace(M,p,q){const eps=1e-6*body.size;return M.F.filter(f=>Math.abs(dot(f.n,p)-f.d)<eps&&Math.abs(dot(f.n,q)-f.d)<eps)}
+function render(){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!body)return;
+  const {w,r,u}=camera();
+  $('#iso').classList.toggle('on',Math.abs(S.az-45)<1e-6&&Math.abs(S.el-ISO_EL)<1e-6&&S.zoom===1);
+  const sc=S.zoom*Math.min(W,H)*0.40/body.radius,C=body.center;
+  const P=p=>{const d=sub(p,C);return[W/2+dot(d,r)*sc,H/2-dot(d,u)*sc]};
+  const pt=a=>a[0].toFixed(1)+' '+a[1].toFixed(1);
+  const M=piece||body,front=M.F.map(f=>dot(f.n,w)>1e-9);
+  let h=`<defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="rgba(217,72,15,.13)"/><line x1="0" y1="0" x2="0" y2="7" stroke="rgba(217,72,15,.55)" stroke-width="1.3"/></pattern></defs>`;
+  // плоскость
+  if($('#oPlane').checked&&!plane.bad){
+    const n=plane.n,c0=sub(C,mul(n,dot(n,C)-plane.d)),m=body.radius*0.18;
+    let e1=cross([0,0,1],n);if(len(e1)<1e-6)e1=[0,1,0];e1=norm(e1);const e2=norm(cross(n,e1));
+    let x0=-body.radius*.8,x1=-x0,y0=x0,y1=x1,o=c0;
+    if(sec.pts.length){o=sec.c;const xs=sec.pts.map(q=>q.x),ys=sec.pts.map(q=>q.y);x0=Math.min(...xs)-m;x1=Math.max(...xs)+m;y0=Math.min(...ys)-m;y1=Math.max(...ys)+m}
+    const q=[[x1,y1],[x1,y0],[x0,y0],[x0,y1]].map(([x,y])=>P(add(o,add(mul(e1,x),mul(e2,y)))));
+    h+=`<path d="M${q.map(pt).join('L')}Z" fill="rgba(37,99,235,.08)" stroke="rgba(37,99,235,.45)" stroke-width="1"/>`;
+  }
+  const secP=sec.pts.map(q=>P(q.p));
+  if(secP.length)h+=`<path d="M${secP.map(pt).join('L')}Z" fill="url(#hatch)"/>`;
+  // рёбра
+  const vis=[],hid=[];
+  for(const e of M.E){
+    const f0=M.F[e.faces[0]],f1=M.F[e.faces[1]];
+    const fr=e.faces.map(i=>front[i]);
+    if(f1&&f0.g&&f0.g===f1.g){if(fr[0]!==fr[1])vis.push([e.a,e.b]);continue}
+    (fr.some(Boolean)?vis:hid).push([e.a,e.b]);
+  }
+  const path=segs=>chains(segs).map(l=>'M'+l.map(i=>pt(P(M.V[i]))).join('L')).join('');
+  if($('#oHidden').checked&&hid.length)h+=`<path d="${path(hid)}" fill="none" stroke="#1d2430" stroke-width="1.1" stroke-dasharray="6 4" opacity=".55"/>`;
+  h+=`<path d="${path(vis)}" fill="none" stroke="#1d2430" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`;
+  // контур сечения: видимые участки сплошные, невидимые — штрих
+  const n=sec.pts.length;
+  if(n){
+    const sv=[];for(let i=0;i<n;i++){const a=sec.pts[i].p,b=sec.pts[(i+1)%n].p;sv.push(onFace(M,a,b).some(f=>dot(f.n,w)>1e-9))}
+    let dv='',dh='';
+    for(let i=0;i<n;){let j=i;while(j+1<n&&sv[j+1]===sv[i])j++;
+      const s='M'+idx(j-i+2).map(k=>pt(secP[(i+k)%n])).join('L');if(sv[i])dv+=s;else dh+=s;i=j+1}
+    if(dh&&$('#oHidden').checked)h+=`<path d="${dh}" fill="none" stroke="#d9480f" stroke-width="1.8" stroke-dasharray="6 4"/>`;
+    if(dv)h+=`<path d="${dv}" fill="none" stroke="#d9480f" stroke-width="2.6" stroke-linejoin="round"/>`;
+  }
+  // подписи
+  const Cs=P(C);
+  const lab=(p,t,fill)=>{const d=[p[0]-Cs[0],p[1]-Cs[1]],l=Math.hypot(...d)||1;
+    h+=`<text class="lab" x="${(p[0]+d[0]/l*14).toFixed(1)}" y="${(p[1]+d[1]/l*14+5).toFixed(1)}" text-anchor="middle" fill="${fill}">${t}</text>`};
+  const names=secNames();
+  if($('#oLabels').checked){
+    body.labels.forEach((t,i)=>{if(!piece||piece.keep[i]||sec.pts.some(q=>q.src.v===i))lab(P(body.V[i]),t,'#1d2430')});
+    if(n&&n<=16)sec.pts.forEach((q,i)=>{if(q.src.v===undefined||!body.labels[q.src.v])lab(secP[i],names[i],'#d9480f')});
+  }
+  if(S.mode==='pts'&&!body.curved&&plane.P)for(const p of plane.P){const a=P(p);h+=`<circle cx="${a[0]}" cy="${a[1]}" r="3.6" fill="#2563eb" stroke="#fff" stroke-width="1.5"/>`}
+  if($('#oDims').checked&&n>=3&&n<=16){
+    const sc2=centroid(secP.map(p=>[p[0],p[1],0]));
+    for(let i=0;i<n;i++){const a=secP[i],b=secP[(i+1)%n],m=[(a[0]+b[0])/2,(a[1]+b[1])/2],d=[m[0]-sc2[0],m[1]-sc2[1]],l=Math.hypot(...d)||1;
+      const L=len(sub(sec.pts[i].p,sec.pts[(i+1)%n].p));
+      h+=`<text class="dim" x="${(m[0]+d[0]/l*12).toFixed(1)}" y="${(m[1]+d[1]/l*12+4).toFixed(1)}" text-anchor="middle">${fmt(L)}</text>`}
+  }
+  svg.innerHTML=h;
+}
+function secNames(){let k=0;return sec.pts.map(q=>q.src.v!==undefined&&body.labels[q.src.v]?body.labels[q.src.v]:SECL[k++]||'?')}
+
+/* ---------- сечение в натуральную величину и числа ---------- */
+const POLY=['','','','Треугольник','Четырёхугольник','Пятиугольник','Шестиугольник','Семиугольник','Восьмиугольник','Девятиугольник','Десятиугольник'];
+function analyzePoly(q){
+  const n=q.length,L=q.map((a,i)=>Math.hypot(q[(i+1)%n].x-a.x,q[(i+1)%n].y-a.y));
+  const A=q.map((a,i)=>{const p=q[(i+n-1)%n],b=q[(i+1)%n],u=[p.x-a.x,p.y-a.y],v=[b.x-a.x,b.y-a.y];
+    return deg(Math.acos(Math.max(-1,Math.min(1,(u[0]*v[0]+u[1]*v[1])/Math.hypot(...u)/Math.hypot(...v)))))});
+  const Lm=Math.max(...L),eq=(x,y)=>Math.abs(x-y)<1e-4*Lm,right=A.some(a=>Math.abs(a-90)<1e-3);
+  const par=(i,j)=>{const u=[q[(i+1)%n].x-q[i].x,q[(i+1)%n].y-q[i].y],v=[q[(j+1)%n].x-q[j].x,q[(j+1)%n].y-q[j].y];return Math.abs(u[0]*v[1]-u[1]*v[0])<1e-5*Math.hypot(...u)*Math.hypot(...v)};
+  let name=POLY[n]||n+'-угольник';
+  if(n===3){if(eq(L[0],L[1])&&eq(L[1],L[2]))name='Равносторонний треугольник';
+    else if(eq(L[0],L[1])||eq(L[1],L[2])||eq(L[0],L[2]))name=right?'Прямоугольный равнобедренный треугольник':'Равнобедренный треугольник';
+    else if(right)name='Прямоугольный треугольник'}
+  else if(n===4){const p1=par(0,2),p2=par(1,3),all=L.every(x=>eq(x,L[0]));
+    if(p1&&p2)name=all&&right?'Квадрат':right?'Прямоугольник':all?'Ромб':'Параллелограмм';
+    else if(p1||p2){const legs=p1?[L[1],L[3]]:[L[0],L[2]];name=right?'Прямоугольная трапеция':eq(...legs)?'Равнобедренная трапеция':'Трапеция'}}
+  else if(L.every(x=>eq(x,L[0]))&&A.every(a=>Math.abs(a-A[0])<1e-3))name='Правильный '+name.toLowerCase();
+  return{L,A,name};
+}
+function principal(q){
+  // главные оси по контуру (вес — длина участка)
+  let W=0,mx=0,my=0;const n=q.length,seg=[];
+  for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n],l=Math.hypot(b.x-a.x,b.y-a.y),m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};seg.push([m,l]);W+=l;mx+=m.x*l;my+=m.y*l}
+  mx/=W;my/=W;let xx=0,yy=0,xy=0;for(const[m,l]of seg){xx+=(m.x-mx)**2*l;yy+=(m.y-my)**2*l;xy+=(m.x-mx)*(m.y-my)*l}
+  const t=0.5*Math.atan2(2*xy,xx-yy),d1=[Math.cos(t),Math.sin(t)],d2=[-Math.sin(t),Math.cos(t)];
+  const ext=d=>{const v=q.map(p=>p.x*d[0]+p.y*d[1]);return[Math.min(...v),Math.max(...v)]};
+  const e1=ext(d1),e2=ext(d2);
+  return e1[1]-e1[0]>=e2[1]-e2[0]?{d1,d2,e1,e2}:{d1:d2,d2:d1,e1:e2,e2:e1};
+}
+function renderInfo(){
+  const sh=$('#shape'),F=$('#facts');
+  const W=sh.clientWidth||300,H=sh.clientHeight||250;sh.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  if(plane.bad){sh.innerHTML='';F.innerHTML='<p class="warn">Три точки лежат на одной прямой — плоскость не определена.</p>';return}
+  const n=sec.pts.length,al=deg(Math.acos(Math.min(1,Math.abs(plane.n[2]))));
+  if(!n){sh.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#6b7280">Нет сечения</text>`;
+    F.innerHTML=`<p class="sub">Плоскость не пересекает фигуру (или только касается её).</p><table><tr><td>Угол плоскости с основанием</td><td>${fmt(al,1)}°</td></tr></table>`;return}
+  const q=sec.pts,curve=n>24,names=secNames();
+  let per=0;for(let i=0;i<n;i++)per+=Math.hypot(q[(i+1)%n].x-q[i].x,q[(i+1)%n].y-q[i].y);
+  let area=sec.area;
+  // натуральная величина
+  const xs=q.map(p=>p.x),ys=q.map(p=>p.y),mg=38;
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const k=Math.min((W-2*mg)/Math.max(x1-x0,1e-9),(H-2*mg)/Math.max(y1-y0,1e-9));
+  const T=p=>[W/2+(p.x-(x0+x1)/2)*k,H/2-(p.y-(y0+y1)/2)*k];
+  const Q=q.map(T),pt=a=>a[0].toFixed(1)+' '+a[1].toFixed(1);
+  let h=`<defs><pattern id="hatch2" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="rgba(217,72,15,.10)"/><line x1="0" y1="0" x2="0" y2="7" stroke="rgba(217,72,15,.45)" stroke-width="1.2"/></pattern></defs>`;
+  h+=`<path d="M${Q.map(pt).join('L')}Z" fill="url(#hatch2)" stroke="#d9480f" stroke-width="2" stroke-linejoin="round"/>`;
+  const cx=W/2,cy=H/2;let rows='',kind,extra='';
+  if(!curve){
+    const an=analyzePoly(q);kind=an.name;
+    Q.forEach((a,i)=>{const b=Q[(i+1)%n],m=[(a[0]+b[0])/2,(a[1]+b[1])/2],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;
+      let nx=dy/l,ny=-dx/l;if((m[0]-cx)*nx+(m[1]-cy)*ny<0){nx=-nx;ny=-ny}
+      h+=`<text class="dim" x="${(m[0]+nx*13).toFixed(1)}" y="${(m[1]+ny*13+4).toFixed(1)}" text-anchor="middle">${fmt(an.L[i])}</text>`;
+      const d=[a[0]-cx,a[1]-cy],dl=Math.hypot(...d)||1;
+      h+=`<text class="lab" x="${(a[0]+d[0]/dl*15).toFixed(1)}" y="${(a[1]+d[1]/dl*15+5).toFixed(1)}" text-anchor="middle" fill="#1d2430">${names[i]}</text>`;
+      if(n<=6)h+=`<text x="${(a[0]-d[0]/dl*22).toFixed(1)}" y="${(a[1]-d[1]/dl*22+4).toFixed(1)}" text-anchor="middle" font-size="11" fill="#6b7280">${fmt(an.A[i],1)}°</text>`});
+    rows+=q.map((_,i)=>`<tr><td>${names[i]}${names[(i+1)%n]}</td><td>${fmt(an.L[i])}</td></tr>`).join('');
+    rows+=`<tr><td colspan="2" class="sub" style="padding-top:8px">Углы</td></tr>`+q.map((_,i)=>`<tr><td>∠${names[i]}</td><td>${fmt(an.A[i],1)}°</td></tr>`).join('');
+    // где лежат вершины сечения
+    const loc=q.map((p,i)=>{
+      if(p.src.v!==undefined)return body.labels[p.src.v]?`${names[i]} — вершина фигуры`:'';
+      const[a,b]=p.src.e;if(!body.labels[a])return '';
+      const L=len(sub(body.V[b],body.V[a]));
+      return `${names[i]} ∈ ${body.labels[a]}${body.labels[b]}: ${body.labels[a]}${names[i]} = ${fmt(p.src.t*L)}, ${names[i]}${body.labels[b]} = ${fmt((1-p.src.t)*L)}`}).filter(Boolean);
+    if(loc.length)extra=`<p class="sub" style="margin-top:12px">${loc.join('<br>')}</p>`;
+  }else{
+    const pr=principal(q),La=pr.e1[1]-pr.e1[0],Lb=pr.e2[1]-pr.e2[0];
+    // прямые участки контура (хорды по основанию)
+    const flat=body.F.filter(f=>!f.g),eps=1e-6*body.size,chords=[];
+    for(let i=0;i<n;){const a=q[i];let j=i;
+      const on=f=>Math.abs(dot(f.n,a.p)-f.d)<eps;
+      const f=flat.find(f=>on(f)&&Math.abs(dot(f.n,q[(i+1)%n].p)-f.d)<eps);
+      if(f){while(j+1<n&&Math.abs(dot(f.n,q[(j+2)%n].p)-f.d)<eps)j++;const b=q[(j+1)%n];chords.push(Math.hypot(b.x-a.x,b.y-a.y))}
+      i=j+1}
+    let A1='Большая ось',A2='Малая ось';
+    if(body.sphere){const{c,R}=body.sphere,dd=Math.abs(dot(plane.n,c)-plane.d),r=Math.sqrt(Math.max(0,R*R-dd*dd));
+      kind='Круг';area=Math.PI*r*r;per=2*Math.PI*r;rows+=`<tr><td>Радиус сечения r</td><td>${fmt(r)}</td></tr><tr><td>Расстояние от центра шара</td><td>${fmt(dd)}</td></tr>`;}
+    else if(!chords.length){kind=Lb/La>0.9999?'Круг':'Эллипс';
+      if(kind==='Круг')rows+=`<tr><td>Диаметр</td><td>${fmt(La)}</td></tr>`;
+      else rows+=`<tr><td>${A1}</td><td>${fmt(La)}</td></tr><tr><td>${A2}</td><td>${fmt(Lb)}</td></tr>`;}
+    else{
+      if(body.slant){const sa=deg(body.slant);kind=Math.abs(al-sa)<0.05?'Параболический сегмент':al>sa?'Гиперболический сегмент':'Эллиптический сегмент'}
+      else kind='Эллиптический сегмент';
+      A1='Длина';A2='Ширина';
+      rows+=`<tr><td>${A1}</td><td>${fmt(La)}</td></tr><tr><td>${A2}</td><td>${fmt(Lb)}</td></tr>`+chords.map((c,i)=>`<tr><td>Прямой отрезок${chords.length>1?' '+(i+1):''}</td><td>${fmt(c)}</td></tr>`).join('');
+    }
+    if(kind!=='Круг'||!body.sphere){
+      const dimLine=(d,e,o,off,label,at)=>{
+        const a=T({x:d[0]*e[0]+o[0]*off,y:d[1]*e[0]+o[1]*off}),b=T({x:d[0]*e[1]+o[0]*off,y:d[1]*e[1]+o[1]*off});
+        h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="4 3"/>`;
+        h+=`<text class="dim" style="fill:#2563eb" x="${a[0]+(b[0]-a[0])*at+8}" y="${a[1]+(b[1]-a[1])*at-6}">${label}</text>`};
+      dimLine(pr.d1,pr.e1,pr.d2,(pr.e2[0]+pr.e2[1])/2,fmt(La),.72);dimLine(pr.d2,pr.e2,pr.d1,(pr.e1[0]+pr.e1[1])/2,fmt(Lb),.25);
+    }else{
+      const{c,R}=body.sphere,dd=Math.abs(dot(plane.n,c)-plane.d),r=Math.sqrt(R*R-dd*dd);
+      const a=T({x:-r,y:0}),b=T({x:r,y:0});
+      h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="4 3"/><text class="dim" style="fill:#2563eb" x="${W/2}" y="${H/2-6}" text-anchor="middle">d = ${fmt(2*r)}</text>`;
+    }
+  }
+  sh.innerHTML=h;
+  const ap=curve&&!body.sphere?'≈ ':'';
+  F.innerHTML=`<div class="big">${kind}</div><table>
+    <tr><td>Площадь S</td><td>${ap}${fmt(area)}</td></tr>
+    <tr><td>Периметр P</td><td>${ap}${fmt(per)}</td></tr>
+    <tr><td>Угол плоскости с основанием</td><td>${fmt(al,1)}°</td></tr>
+    ${curve?'':`<tr><td colspan="2" class="sub" style="padding-top:8px">Стороны</td></tr>`}${rows}</table>${extra}`;
+}
+
+/* ---------- вращение вида ---------- */
+let drag=null;
+svg.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};svg.setPointerCapture(e.pointerId);svg.classList.add('drag')});
+svg.addEventListener('pointermove',e=>{if(!drag)return;S.az-=(e.clientX-drag.x)*0.4;S.el=Math.max(-89,Math.min(89,S.el+(e.clientY-drag.y)*0.4));drag={x:e.clientX,y:e.clientY};render()});
+const endDrag=()=>{drag=null;svg.classList.remove('drag')};
+svg.addEventListener('pointerup',endDrag);svg.addEventListener('pointercancel',endDrag);
+svg.addEventListener('wheel',e=>{e.preventDefault();S.zoom=Math.max(.3,Math.min(5,S.zoom*Math.exp(-e.deltaY*0.0012)));render()},{passive:false});
+$('#iso').onclick=()=>{S.az=45;S.el=ISO_EL;S.zoom=1;render()};
+new ResizeObserver(()=>{render();renderInfo()}).observe(document.body);
+
+buildFigSelect();setFigure(S.fig);
+</script>
+</body>
+</html>
