@@ -61,6 +61,25 @@ input[type=number]{width:86px;text-align:right}
 .vgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:100%}
 #view .hm{fill:#fff;stroke:#6b7280;stroke-width:1.2;pointer-events:none;transition:r .12s}
 .ang{font:600 11.5px system-ui,sans-serif;fill:#7c2d12;paint-order:stroke;stroke:#fff;stroke-width:3.5px;stroke-linejoin:round}
+/* выбор фигуры: кнопка с иконкой, из неё вниз выезжает барабан (как меню в Padel) */
+#figBtn{position:relative;z-index:70;display:flex;align-items:center;gap:10px;width:100%;height:60px;padding:4px 12px 4px 6px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-weight:600;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+#figBtn:hover{border-color:#aab3c0}
+#figBtn.open{border-color:var(--accent);box-shadow:0 0 0 3px rgba(217,72,15,.2)}
+#figBtn svg{width:50px;height:50px;flex:none}
+#figBtn span{flex:1;line-height:1.25}
+#figBtn::after{content:"";width:9px;height:9px;flex:none;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-3px) rotate(45deg)}
+.fdshade{position:fixed;inset:0;z-index:60;background:rgba(15,20,30,0);touch-action:none;transition:background .25s}
+.fdshade.show{background:rgba(15,20,30,.6);backdrop-filter:blur(2px)}
+.fdshade[hidden]{display:none}
+.fdrum{position:fixed;width:64px;transform-origin:50% 0;transition:transform .25s ease,opacity .25s ease;pointer-events:none}
+.fdrum.closed{transform:translateY(-12px) scaleY(.15);opacity:0}
+.fdcell{position:absolute;top:0;left:0;width:64px;height:64px;will-change:transform}
+.fdcell[hidden]{display:none}
+.fdrum:not(.closed) .fdbtn{pointer-events:auto}
+.fdbtn{display:grid;place-items:center;width:64px;height:64px;padding:0;border-radius:50%;cursor:pointer;background:#fff;border:2px solid #c9d0db;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.fdbtn svg{width:48px;height:48px}
+.fdbtn.on{background:var(--soft);border-color:var(--accent);box-shadow:inset 0 2px 6px rgba(0,0,0,.2),0 0 0 3px rgba(217,72,15,.45)}
+.fdlabel{position:absolute;top:50%;left:calc(100% + 14px);transform:translateY(-50%);white-space:nowrap;pointer-events:none;color:#fff;font-weight:600;font-size:17px;text-shadow:0 0 3px #000,0 0 7px #000}
 #shape{width:100%;height:250px;display:block;background:var(--bg);border-radius:10px}
 #facts{margin-top:10px}
 #facts .big{font-size:16px;font-weight:600;margin:4px 0 8px}
@@ -79,7 +98,7 @@ input[type=number]{width:86px;text-align:right}
 <aside>
   <h1>Сечения фигур</h1>
   <h2>Фигура</h2>
-  <select id="fig"></select>
+  <button id="figBtn" type="button"></button>
   <h2>Размеры</h2>
   <div id="params"></div>
   <h2>Показ</h2>
@@ -294,13 +313,107 @@ function clip(m,s,sign,sc){
 }
 
 /* ---------- панель параметров ---------- */
-function buildFigSelect(){
-  $('#fig').innerHTML=Object.entries(FIG).map(([k,f])=>`<option value="${k}">${f.name}</option>`).join('');
-  $('#fig').value=S.fig;
-  $('#fig').onchange=e=>{setFigure(e.target.value)};
+// иконка фигуры: та же модель в изометрии, с сечением по умолчанию
+const ICONS={};
+function figIcon(k){
+  if(ICONS[k])return ICONS[k];
+  const p={};for(const q of FIG[k].params)if(!q.get)p[q.k]=q.v;
+  const m=FIG[k].build(p),{w,r,u}=camera(45,ISO_EL);
+  const P=v=>{const d=sub(v,m.center);return[dot(d,r),-dot(d,u)]},pt=a=>a[0].toFixed(3)+' '+a[1].toFixed(3);
+  const front=m.F.map(f=>dot(f.n,w)>1e-9),vis=[],hid=[];
+  for(const e of m.E){const f0=m.F[e.faces[0]],f1=m.F[e.faces[1]],fr=e.faces.map(i=>front[i]);
+    if(f1&&f0.g&&f0.g===f1.g){if(fr[0]!==fr[1])vis.push([e.a,e.b]);continue}
+    (fr.some(Boolean)?vis:hid).push([e.a,e.b])}
+  const path=segs=>chains(segs).map(l=>'M'+l.map(i=>pt(P(m.V[i]))).join('L')).join('');
+  const a=30*RAD,f=45*RAD,n=[Math.sin(a)*Math.cos(f),Math.sin(a)*Math.sin(f),Math.cos(a)],sc=section(m,{n,d:dot(n,[0,0,m.H/2])});
+  const R0=m.radius*1.04;
+  return ICONS[k]=`<svg viewBox="${-R0} ${-R0} ${2*R0} ${2*R0}">`+
+    (sc.pts.length?`<path d="M${sc.pts.map(q=>pt(P(q.p))).join('L')}Z" fill="rgba(217,72,15,.3)" stroke="#d9480f" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`:'')+
+    (hid.length?`<path d="${path(hid)}" fill="none" stroke="#1d2430" stroke-width="1" stroke-dasharray="3 2.5" opacity=".5" vector-effect="non-scaling-stroke"/>`:'')+
+    `<path d="${path(vis)}" fill="none" stroke="#1d2430" stroke-width="1.7" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
 }
+// барабан фигур: кнопки по дуге, в центре крупно, к краям темнее и прозрачнее, по кругу.
+// Крутится пальцем или колёсиком, встаёт ближайшей кнопкой в центр; нажатая кнопка докручивается и выбирает фигуру.
+const figDrum=(()=>{
+  const KEYS=Object.keys(FIG),BTN=64,GAP=78,DETENT=0.7,n=KEYS.length;
+  const toggle=$('#figBtn');
+  const shade=document.createElement('div');shade.className='fdshade';shade.hidden=true;
+  const box=document.createElement('div');box.className='fdrum closed';
+  shade.append(box);document.body.append(shade);
+  const cells=KEYS.map(k=>{const cell=document.createElement('div');cell.className='fdcell';
+    cell.innerHTML=`<button class="fdbtn" type="button" aria-label="${FIG[k].name}">${figIcon(k)}</button><span class="fdlabel">${FIG[k].name}</span>`;return cell});
+  box.append(...cells);
+  let raw=0,target=0,frame=0,onArrive=null;
+  const geom=()=>{const full=box.clientHeight/2-BTN/2-4;
+    const half=Math.max(1,Math.min(n/2+0.5,Math.PI/2/Math.asin(Math.min(1,GAP/full)))),step=Math.PI/2/half;
+    return{step,radius:Math.min(full,GAP/Math.sin(step))}};
+  const shownAt=v=>v-(DETENT*Math.sin(2*Math.PI*v))/(2*Math.PI);
+  const wrap=d=>((d%n)+n+n/2)%n-n/2;
+  const centerIndex=()=>((Math.round(raw)%n)+n)%n;
+  const need=()=>{const step=Math.PI/2/(n/2+0.5);return 2*Math.min(GAP/Math.sin(step),400)+BTN+8};
+  function layout(){
+    if(shade.hidden)return;
+    const cy=box.clientHeight/2,{radius,step}=geom(),off=shownAt(raw);
+    cells.forEach((cell,i)=>{const a=wrap(i-off)*step;
+      if(Math.abs(a)>=Math.PI/2){cell.hidden=true;return}
+      const k=Math.cos(a);cell.hidden=false;
+      cell.style.transform=`translateY(${cy+radius*Math.sin(a)-BTN/2}px)`;
+      cell.style.filter=`brightness(${0.55+0.45*k})`;cell.style.opacity=String(Math.min(1,0.25+k));cell.style.zIndex=String(Math.round(k*100));
+      // у краёв дуги кнопки сближаются — там подписи гаснут, чтобы не наезжать друг на друга
+      cell.lastChild.style.opacity=String(Math.max(0,Math.min(1,(k-0.45)/0.3)))});
+  }
+  const animate=()=>{cancelAnimationFrame(frame);
+    const tick=()=>{const d=target-raw;
+      if(Math.abs(d)<0.002){raw=target;layout();const done=onArrive;onArrive=null;if(done)done();return}
+      raw+=d*0.18;layout();frame=requestAnimationFrame(tick)};
+    frame=requestAnimationFrame(tick)};
+  const spinTo=(i,then)=>{target=Math.round(raw)+wrap(i-Math.round(raw));onArrive=then;animate()};
+  let snapTimer=0;
+  shade.addEventListener('wheel',e=>{e.preventDefault();target+=e.deltaY/(e.deltaMode===1?3:100);onArrive=null;animate();
+    clearTimeout(snapTimer);snapTimer=setTimeout(()=>{target=Math.round(target);animate()},160)},{passive:false});
+  let drag=null,suppressClick=false;
+  shade.addEventListener('pointerdown',e=>{if(e.button!==0)return;suppressClick=false;drag={y:e.clientY,raw,t:performance.now(),v:0,moved:false,id:e.pointerId}});
+  shade.addEventListener('pointermove',e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    const dy=e.clientY-drag.y;
+    if(!drag.moved){if(Math.abs(dy)<6)return;drag.moved=true;shade.setPointerCapture(e.pointerId);onArrive=null;cancelAnimationFrame(frame)}
+    const{radius,step:a}=geom(),now=performance.now(),next=drag.raw-dy/(radius*a);
+    drag.v=(next-raw)/Math.max(1,now-drag.t);drag.t=now;raw=target=next;layout()});
+  const endDrag=e=>{if(!drag||e.pointerId!==drag.id)return;
+    if(drag.moved){suppressClick=true;target=Math.round(raw+Math.max(-3,Math.min(3,drag.v*250)));animate()}drag=null};
+  shade.addEventListener('pointerup',endDrag);shade.addEventListener('pointercancel',endDrag);
+  // щелчок: после прокрутки — ничего; по кнопке — докрутить и выбрать; мимо кнопок — закрыть
+  shade.addEventListener('click',e=>{
+    if(suppressClick){suppressClick=false;return}
+    const b=e.target.closest('.fdbtn');if(!b){close();return}
+    const i=cells.indexOf(b.parentElement),go=()=>{if(KEYS[i]!==S.fig)setFigure(KEYS[i]);close()};
+    if(i===centerIndex()&&Math.abs(raw-Math.round(raw))<0.01)go();else spinTo(i,go)});
+  function open(){
+    const t=toggle.getBoundingClientRect();shade.hidden=false;
+    const top=t.bottom+10,room=innerHeight-top-12;
+    box.style.top=top+'px';box.style.left=(t.left+10)+'px';box.style.height=Math.min(room,need())+'px';
+    cancelAnimationFrame(frame);raw=target=KEYS.indexOf(S.fig);
+    cells.forEach((c,i)=>c.firstChild.classList.toggle('on',KEYS[i]===S.fig));
+    layout();toggle.classList.add('open');toggle.setAttribute('aria-expanded','true');
+    requestAnimationFrame(()=>{shade.classList.add('show');box.classList.remove('closed')});
+  }
+  function close(){
+    if(shade.hidden)return;
+    toggle.classList.remove('open');toggle.setAttribute('aria-expanded','false');
+    shade.classList.remove('show');box.classList.add('closed');
+    setTimeout(()=>{if(box.classList.contains('closed'))shade.hidden=true},250);
+  }
+  toggle.onclick=()=>(shade.hidden||box.classList.contains('closed')?open():close());
+  addEventListener('keydown',e=>{
+    if(shade.hidden)return;
+    if(e.key==='Escape')close();
+    else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();spinTo(centerIndex()+(e.key==='ArrowDown'?1:-1))}
+    else if(e.key==='Enter'){e.preventDefault();cells[centerIndex()].firstChild.click()}});
+  addEventListener('resize',()=>{if(!shade.hidden)open()});
+  return{open,close};
+})();
 function setFigure(k){
-  S.fig=k;$('#fig').value=k;S.p={};for(const q of FIG[k].params)if(!q.get)S.p[q.k]=q.v;
+  S.fig=k;$('#figBtn').innerHTML=figIcon(k)+`<span>${FIG[k].name}</span>`;S.p={};for(const q of FIG[k].params)if(!q.get)S.p[q.k]=q.v;
   buildParams();rebuildBody(true);
 }
 function buildParams(){
@@ -398,8 +511,8 @@ function update(){
 
 /* ---------- изометрический чертёж ---------- */
 const svg=$('#view');
-function camera(){
-  const a=(S.az-TURN)*RAD,e=S.el*RAD;
+function camera(az=S.az,el=S.el){
+  const a=(az-TURN)*RAD,e=el*RAD;
   const w=[Math.cos(e)*Math.cos(a),Math.cos(e)*Math.sin(a),Math.sin(e)];
   const r=[-Math.sin(a),Math.cos(a),0],u=cross(w,r);
   return{w,r,u};
@@ -695,7 +808,7 @@ function renderCube(w,r,u,cur){
 $('#views').onclick=e=>{const b=e.target.closest('[data-view]');if(b)goView(...VIEWS[b.dataset.view]);else if(e.target.closest('#iso'))goView(45,ISO_EL,1)};
 new ResizeObserver(()=>{render();renderInfo()}).observe(document.body);
 
-buildFigSelect();setFigure(S.fig);
+setFigure(S.fig);
 </script>
 </body>
 </html>
