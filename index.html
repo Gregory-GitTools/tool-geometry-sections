@@ -63,19 +63,17 @@ input[type=number]{width:86px;text-align:right}
 #navR{right:8px}
 #navL svg{transform:rotate(-90deg)}
 #navR svg{transform:rotate(90deg)}
-#iso{position:absolute;z-index:5;top:8px;right:8px;width:46px;height:46px;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.82);color:var(--ink);cursor:pointer;backdrop-filter:blur(3px)}
+#iso{position:absolute;z-index:5;top:8px;right:8px;width:52px;height:46px;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.82);color:var(--ink);cursor:pointer;backdrop-filter:blur(3px)}
 #iso:hover{background:#fff;border-color:#aab3c0}
 #iso.on{background:var(--soft);box-shadow:inset 0 2px 5px rgba(0,0,0,.13)}
 #iso svg{width:30px;height:30px}
 #view .hm{fill:#fff;stroke:#6b7280;stroke-width:1.2;pointer-events:none;transition:r .12s}
 .ang{font:600 11.5px system-ui,sans-serif;fill:#7c2d12;paint-order:stroke;stroke:#fff;stroke-width:3.5px;stroke-linejoin:round}
 /* выбор фигуры: кнопка с иконкой, из неё вниз выезжает барабан (как меню в Padel) */
-#figBtn{position:relative;z-index:70;display:flex;align-items:center;gap:10px;width:100%;height:60px;padding:4px 12px 4px 6px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-weight:600;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s}
-#figBtn:hover{border-color:#aab3c0}
-#figBtn.open{border-color:var(--accent);box-shadow:0 0 0 3px rgba(217,72,15,.2)}
-#figBtn svg{width:50px;height:50px;flex:none}
-#figBtn span{flex:1;line-height:1.25}
-#figBtn::after{content:"";width:9px;height:9px;flex:none;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-3px) rotate(45deg)}
+#figBtn{position:absolute;z-index:70;top:60px;right:8px;width:52px;height:52px;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.82);cursor:pointer;backdrop-filter:blur(3px);transition:border-color .15s,box-shadow .15s}
+#figBtn:hover{background:#fff;border-color:#aab3c0}
+#figBtn.open{background:#fff;border-color:var(--accent);box-shadow:0 0 0 3px rgba(217,72,15,.25)}
+#figBtn svg{width:44px;height:44px}
 .fdshade{position:fixed;inset:0;z-index:60;background:rgba(15,20,30,0);touch-action:none;transition:background .25s}
 .fdshade.show{background:rgba(15,20,30,.6);backdrop-filter:blur(2px)}
 .fdshade[hidden]{display:none}
@@ -87,7 +85,7 @@ input[type=number]{width:86px;text-align:right}
 .fdbtn{display:grid;place-items:center;width:64px;height:64px;padding:0;border-radius:50%;cursor:pointer;background:#fff;border:2px solid #c9d0db;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .fdbtn svg{width:48px;height:48px}
 .fdbtn.on{background:var(--soft);border-color:var(--accent);box-shadow:inset 0 2px 6px rgba(0,0,0,.2),0 0 0 3px rgba(217,72,15,.45)}
-.fdlabel{position:absolute;top:50%;left:calc(100% + 14px);transform:translateY(-50%);white-space:nowrap;pointer-events:none;color:#fff;font-weight:600;font-size:17px;text-shadow:0 0 3px #000,0 0 7px #000}
+.fdlabel{position:absolute;top:50%;right:calc(100% + 14px);transform:translateY(-50%);white-space:nowrap;pointer-events:none;color:#fff;font-weight:600;font-size:17px;text-shadow:0 0 3px #000,0 0 7px #000}
 #shape{width:100%;height:250px;display:block;background:var(--bg);border-radius:10px}
 #facts{margin-top:10px}
 #facts .big{font-size:16px;font-weight:600;margin:4px 0 8px}
@@ -105,8 +103,6 @@ input[type=number]{width:86px;text-align:right}
 <div class="app">
 <aside>
   <h1>Сечения фигур</h1>
-  <h2>Фигура</h2>
-  <button id="figBtn" type="button"></button>
   <h2>Размеры</h2>
   <div id="params"></div>
   <h2>Показ</h2>
@@ -141,6 +137,7 @@ input[type=number]{width:86px;text-align:right}
 <main>
   <svg id="view"></svg>
   <button id="iso" class="on" type="button" aria-label="Изометрия"><svg viewBox="-12 -12 24 24"><path d="M0 0V-10.5M0 0-9.1 5.25M0 0 9.1 5.25" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle r="2.2" fill="currentColor"/></svg></button>
+  <button id="figBtn" type="button"></button>
   <button class="nav" id="navU" type="button"><svg viewBox="0 0 16 16"><path d="M8 1.5 14.5 8.5H10.2V14.5H5.8V8.5H1.5Z" fill="currentColor"/></svg><span></span></button>
   <button class="nav" id="navD" type="button"><svg viewBox="0 0 16 16"><path d="M8 1.5 14.5 8.5H10.2V14.5H5.8V8.5H1.5Z" fill="currentColor"/></svg><span></span></button>
   <button class="nav" id="navL" type="button"><svg viewBox="0 0 16 16"><path d="M8 1.5 14.5 8.5H10.2V14.5H5.8V8.5H1.5Z" fill="currentColor"/></svg><span></span></button>
@@ -395,7 +392,7 @@ const figDrum=(()=>{
   function open(){
     const t=toggle.getBoundingClientRect();shade.hidden=false;
     const top=t.bottom+10,room=innerHeight-top-12;
-    box.style.top=top+'px';box.style.left=(t.left+10)+'px';box.style.height=Math.min(room,need())+'px';
+    box.style.top=top+'px';box.style.left=(t.left+(t.width-BTN)/2)+'px';box.style.height=Math.min(room,need())+'px';
     cancelAnimationFrame(frame);raw=target=KEYS.indexOf(S.fig);
     cells.forEach((c,i)=>c.firstChild.classList.toggle('on',KEYS[i]===S.fig));
     layout();toggle.classList.add('open');toggle.setAttribute('aria-expanded','true');
@@ -417,7 +414,7 @@ const figDrum=(()=>{
   return{open,close};
 })();
 function setFigure(k){
-  S.fig=k;$('#figBtn').innerHTML=figIcon(k)+`<span>${FIG[k].name}</span>`;S.p={};for(const q of FIG[k].params)if(!q.get)S.p[q.k]=q.v;
+  S.fig=k;$('#figBtn').innerHTML=figIcon(k);$('#figBtn').setAttribute('aria-label',FIG[k].name);S.p={};for(const q of FIG[k].params)if(!q.get)S.p[q.k]=q.v;
   buildParams();rebuildBody(true);
 }
 function buildParams(){
