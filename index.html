@@ -550,7 +550,7 @@ function render(){
     h+=`<path d="M${q.map(pt).join('L')}Z" fill="rgba(37,99,235,.08)" stroke="rgba(37,99,235,.45)" stroke-width="1"/>`;
   }
   const secP=sec.pts.map(q=>P(q.p));
-  if(secP.length)h+=`<path d="M${secP.map(pt).join('L')}Z" fill="${$('#oHatch').checked?'url(#hatch)':'rgba(217,72,15,.17)'}"/>`;
+  if(secP.length&&$('#oHatch').checked)h+=`<path d="M${secP.map(pt).join('L')}Z" fill="url(#hatch)"/>`;
   // рёбра
   const vis=[],hid=[];
   for(const e of M.E){
