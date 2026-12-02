@@ -49,16 +49,24 @@ input[type=number]{width:86px;text-align:right}
 #view .hp{fill:#2563eb;stroke:#fff;stroke-width:2}
 #view .hit:hover+circle{r:7.5}
 #view.hdrag,#view.hdrag .hit{cursor:grabbing}
-#views{position:absolute;top:12px;right:12px;width:204px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:12px}
-#views button{font:inherit;font-size:12.5px;padding:5px 0;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);cursor:pointer;width:100%}
-#views button.on{background:var(--soft);box-shadow:inset 0 2px 5px rgba(0,0,0,.13);font-weight:600}
-#iso{font-size:14px!important}
-#vcube{width:92px;height:92px;display:block}
-#vcube .vf{fill:#f3f5f8;stroke:#1d2430;stroke-width:1.2;stroke-linejoin:round;cursor:pointer;transition:fill .12s}
-#vcube .vf:hover{fill:#dbe6fb}
-#vcube .vf.on{fill:#c9d9f8}
-#vcube text{font:600 9px system-ui,sans-serif;fill:#1d2430;pointer-events:none}
-.vgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:100%}
+/* стрелки поворота по краям чертежа: подпись — грань, которая встанет к зрителю */
+.nav{position:absolute;z-index:5;display:flex;align-items:center;gap:1px;padding:4px 6px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.82);color:var(--ink);font:inherit;font-size:12.5px;font-weight:600;line-height:1.2;cursor:pointer;backdrop-filter:blur(3px)}
+.nav:hover{background:#fff;border-color:#aab3c0}
+.nav:active{background:var(--soft);box-shadow:inset 0 2px 5px rgba(0,0,0,.13)}
+.nav svg{width:16px;height:16px;flex:none;color:var(--plane)}
+#navU,#navD{left:50%;transform:translateX(-50%);flex-direction:column;width:76px}
+#navU{top:8px}
+#navD{bottom:8px;flex-direction:column-reverse}
+#navD svg{transform:rotate(180deg)}
+#navL,#navR{top:50%;transform:translateY(-50%);flex-direction:column;width:66px}
+#navL{left:8px}
+#navR{right:8px}
+#navL svg{transform:rotate(-90deg)}
+#navR svg{transform:rotate(90deg)}
+#iso{position:absolute;z-index:5;top:8px;right:8px;width:46px;height:46px;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.82);color:var(--ink);cursor:pointer;backdrop-filter:blur(3px)}
+#iso:hover{background:#fff;border-color:#aab3c0}
+#iso.on{background:var(--soft);box-shadow:inset 0 2px 5px rgba(0,0,0,.13)}
+#iso svg{width:30px;height:30px}
 #view .hm{fill:#fff;stroke:#6b7280;stroke-width:1.2;pointer-events:none;transition:r .12s}
 .ang{font:600 11.5px system-ui,sans-serif;fill:#7c2d12;paint-order:stroke;stroke:#fff;stroke-width:3.5px;stroke-linejoin:round}
 /* выбор фигуры: кнопка с иконкой, из неё вниз выезжает барабан (как меню в Padel) */
@@ -132,15 +140,11 @@ input[type=number]{width:86px;text-align:right}
 </aside>
 <main>
   <svg id="view"></svg>
-  <div id="views">
-    <button id="iso" class="on">Изометрия</button>
-    <svg id="vcube" viewBox="-48 -48 96 96"></svg>
-    <div class="vgrid">
-      <span></span><button data-view="top">Сверху</button><span></span>
-      <button data-view="left">Слева</button><button data-view="front">Фронт</button><button data-view="right">Справа</button>
-      <span></span><button data-view="bottom">Снизу</button><span></span>
-    </div>
-  </div>
+  <button id="iso" class="on" type="button" aria-label="Изометрия"><svg viewBox="-12 -12 24 24"><path d="M0 0V-10.5M0 0-9.1 5.25M0 0 9.1 5.25" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle r="2.2" fill="currentColor"/></svg></button>
+  <button class="nav" id="navU" type="button"><svg viewBox="0 0 16 16"><path d="M8 1.5 14.5 8.5H10.2V14.5H5.8V8.5H1.5Z" fill="currentColor"/></svg><span></span></button>
+  <button class="nav" id="navD" type="button"><svg viewBox="0 0 16 16"><path d="M8 1.5 14.5 8.5H10.2V14.5H5.8V8.5H1.5Z" fill="currentColor"/></svg><span></span></button>
+  <button class="nav" id="navL" type="button"><svg viewBox="0 0 16 16"><path d="M8 1.5 14.5 8.5H10.2V14.5H5.8V8.5H1.5Z" fill="currentColor"/></svg><span></span></button>
+  <button class="nav" id="navR" type="button"><svg viewBox="0 0 16 16"><path d="M8 1.5 14.5 8.5H10.2V14.5H5.8V8.5H1.5Z" fill="currentColor"/></svg><span></span></button>
 </main>
 <aside id="info">
   <h2 style="margin-top:4px">Сечение в натуральную величину</h2>
@@ -533,8 +537,7 @@ function render(){
   const W=svg.clientWidth,H=svg.clientHeight;if(!W||!body)return;
   const {w,r,u}=camera();
   $('#iso').classList.toggle('on',nearAz(S.az,45)&&Math.abs(S.el-ISO_EL)<1e-6&&S.zoom===1);
-  const cur=viewNow();for(const b of document.querySelectorAll('#views button[data-view]'))b.classList.toggle('on',b.dataset.view===cur);
-  renderCube(w,r,u,cur);
+  renderNav(r,u);
   const sc=S.zoom*Math.min(W,H)*0.40/body.radius,C=body.center;
   const P=p=>{const d=sub(p,C);return[W/2+dot(d,r)*sc,H/2-dot(d,u)*sc]};
   const pt=a=>a[0].toFixed(1)+' '+a[1].toFixed(1);
@@ -781,7 +784,6 @@ const endDrag=()=>{drag=null;hdrag=null;svg.classList.remove('drag','hdrag')};
 svg.addEventListener('pointerup',endDrag);svg.addEventListener('pointercancel',endDrag);
 svg.addEventListener('wheel',e=>{e.preventDefault();S.zoom=Math.max(.3,Math.min(5,S.zoom*Math.exp(-e.deltaY*0.0012)));render()},{passive:false});
 const VIEWS={front:[TURN,0],right:[90+TURN,0],left:[-90+TURN,0],back:[180+TURN,0],top:[TURN,90],bottom:[TURN,-90]};
-function viewNow(){for(const[k,[az,el]]of Object.entries(VIEWS))if(Math.abs(S.el-el)<1e-6&&(Math.abs(el)===90||nearAz(S.az,az)))return k;return null}
 let anim=0;
 function goView(az,el,zoom=S.zoom){
   cancelAnimationFrame(anim);
@@ -791,21 +793,23 @@ function goView(az,el,zoom=S.zoom){
     if(k===1){S.az=((az%360)+360)%360;S.el=el;S.zoom=zoom}else anim=requestAnimationFrame(step);render()};
   anim=requestAnimationFrame(step);
 }
-// кубик ориентации: поворачивается вместе с видом, грани кликабельны
+// стрелки: у каждого края — грань, нормаль которой ближе всего к этому направлению на экране;
+// нажатие поворачивает фигуру этой гранью к зрителю
 const CUBE=[{k:'front',n:[1,0,0],t:'Фронт'},{k:'back',n:[-1,0,0],t:'Сзади'},{k:'right',n:[0,1,0],t:'Справа'},{k:'left',n:[0,-1,0],t:'Слева'},{k:'top',n:[0,0,1],t:'Сверху'},{k:'bottom',n:[0,0,-1],t:'Снизу'}];
-function renderCube(w,r,u,cur){
-  const s=24,Pc=p=>[dot(p,r)*s,-dot(p,u)*s];let h='';
-  for(const f of CUBE){
-    if(dot(f.n,w)<1e-3)continue;
-    const ax=f.n.findIndex(x=>x),o=[0,1,2].filter(i=>i!==ax);
-    const pts=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{const p=[...f.n];p[o[0]]=a;p[o[1]]=b;return Pc(p)});
-    const c=Pc(f.n),area=Math.abs(pts.reduce((S2,a,i)=>{const b=pts[(i+1)%4];return S2+a[0]*b[1]-b[0]*a[1]},0))/2;
-    h+=`<path class="vf${f.k===cur?' on':''}" data-view="${f.k}" d="M${pts.map(a=>a[0].toFixed(1)+' '+a[1].toFixed(1)).join('L')}Z"/>`;
-    if(area>420)h+=`<text x="${c[0].toFixed(1)}" y="${(c[1]+4).toFixed(1)}" text-anchor="middle">${f.t}</text>`;
+const NAV={navU:[0,1],navD:[0,-1],navL:[-1,0],navR:[1,0]};
+function renderNav(r,u){
+  for(const[id,[x,y]]of Object.entries(NAV)){
+    const d=add(mul(r,x),mul(u,y)),f=CUBE.reduce((a,b)=>dot(b.n,d)>dot(a.n,d)?b:a),b=$('#'+id);
+    b.dataset.view=f.k;b.lastChild.textContent=f.t;b.setAttribute('aria-label',f.t);
   }
-  $('#vcube').innerHTML=h;
 }
-$('#views').onclick=e=>{const b=e.target.closest('[data-view]');if(b)goView(...VIEWS[b.dataset.view]);else if(e.target.closest('#iso'))goView(45,ISO_EL,1)};
+function toView(k){
+  // сверху/снизу — не меняя стороны, с которой смотрели
+  if(k==='top'||k==='bottom')goView(TURN+90*Math.round((S.az-TURN)/90),k==='top'?90:-90);
+  else goView(...VIEWS[k]);
+}
+for(const id in NAV)$('#'+id).onclick=e=>toView(e.currentTarget.dataset.view);
+$('#iso').onclick=()=>goView(45,ISO_EL,1);
 new ResizeObserver(()=>{render();renderInfo()}).observe(document.body);
 
 setFigure(S.fig);
