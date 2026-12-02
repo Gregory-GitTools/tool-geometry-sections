@@ -75,6 +75,9 @@ input[type=number]{width:86px;text-align:right}
 #figBtn{top:60px}
 #drPlane{top:120px}
 #drDims{top:180px}
+#drSet{top:240px}
+#toast{position:fixed;left:50%;bottom:24px;z-index:80;transform:translateX(-50%);max-width:calc(100% - 32px);padding:10px 16px;border-radius:10px;background:var(--ink);color:#fff;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.3);transition:opacity .3s}
+#toast[hidden]{display:block;opacity:0;pointer-events:none}
 .fdshade{position:fixed;inset:0;z-index:60;background:rgba(15,20,30,0);touch-action:none;transition:background .25s}
 .fdshade.show{background:rgba(15,20,30,.6);backdrop-filter:blur(2px)}
 .fdshade[hidden]{display:none}
@@ -132,6 +135,7 @@ input[type=number]{width:86px;text-align:right}
   <button id="figBtn" class="tbtn" type="button"></button>
   <button id="drPlane" class="tbtn" type="button" aria-label="Плоскость"><svg viewBox="-24 -24 48 48"><path d="M-21 11-7-11H21L7 11Z" fill="rgba(37,99,235,.18)" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/></svg></button>
   <button id="drDims" class="tbtn" type="button" aria-label="Размеры"><svg viewBox="-24 -24 48 48"><path d="M-17 2H17M-17-3V7M17-3V7" stroke="#d9480f" stroke-width="2"/><text x="0" y="-5" text-anchor="middle" font-size="13" font-weight="700" fill="#d9480f" font-family="system-ui,sans-serif">4,3</text><path d="M-12 20A9 9 0 0 1-3 11" fill="none" stroke="#7c2d12" stroke-width="2"/><text x="6" y="21" font-size="12" font-weight="700" fill="#7c2d12" font-family="system-ui,sans-serif">°</text></svg></button>
+  <button id="drSet" class="tbtn" type="button" aria-label="Настройки"><svg viewBox="-24 -24 48 48"><circle r="14" fill="none" stroke="#1d2430" stroke-width="6" stroke-dasharray="5.5 5.5"/><circle r="10.5" fill="none" stroke="#1d2430" stroke-width="5"/></svg></button>
   <!-- состояние галочек и режима показа; управляются барабанами 1 и 2 -->
   <div hidden>
   <div class="seg" id="show">
@@ -361,7 +365,7 @@ function makeDrum(toggle,items,pick,startAt){
   const shownAt=v=>v-(DETENT*Math.sin(2*Math.PI*v))/(2*Math.PI);
   const wrap=d=>((d%n)+n+n/2)%n-n/2;
   const centerIndex=()=>((Math.round(raw)%n)+n)%n;
-  const need=()=>{const step=Math.PI/2/(n/2+0.5);return 2*Math.min(GAP/Math.sin(step),400)+BTN+8};
+  const need=()=>{if(n===1)return BTN+8;const step=Math.PI/2/(n/2+0.5);return 2*Math.min(GAP/Math.sin(step),400)+BTN+8};
   function layout(){
     if(shade.hidden)return;
     const cy=box.clientHeight/2,{radius,step}=geom(),off=shownAt(raw);
@@ -435,6 +439,21 @@ const DIMS_ITEMS=[chk('oDims','dims','Размеры сторон'),chk('oAngles
   chk('oLabels','labels','Названия вершин'),chk('oPoints','points','Точки вершин')];
 makeDrum($('#drPlane'),PLANE_ITEMS,i=>{PLANE_ITEMS[i].act()},()=>0);
 makeDrum($('#drDims'),DIMS_ITEMS,i=>{DIMS_ITEMS[i].act()},()=>0);
+// шестерёнка: «Установить» — браузер сам предлагает окно установки; где не умеет — подсказка, как вручную
+let installPrompt=null,toastTimer=0;
+const installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
+addEventListener('appinstalled',()=>{installPrompt=null;toast('Приложение установлено')});
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,5000)}
+const SET_ITEMS=[{icon:'<svg viewBox="-24 -24 48 48"><rect x="-10" y="-18" width="20" height="36" rx="4" fill="none" stroke="#1d2430" stroke-width="2.2"/><path d="M0-11V5M-6-1 0 5 6-1" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M-4 13H4" stroke="#1d2430" stroke-width="2" stroke-linecap="round"/></svg>',
+  name:'Установить',on:installed,async act(){
+    if(installed()){toast('Уже установлено');return}
+    if(installPrompt){const p=installPrompt;installPrompt=null;p.prompt();
+      const r=await p.userChoice.catch(()=>({}));if(r.outcome!=='accepted')toast('Можно установить позже')}
+    else if(/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))toast('iPhone: в Safari «Поделиться» ⬆ → «На экран Домой»');
+    else toast('Меню браузера ⋮ → «Установить приложение» или «Добавить на главный экран»')}}];
+makeDrum($('#drSet'),SET_ITEMS,i=>{SET_ITEMS[i].act();return true},()=>0);
 function setFigure(k){
   S.fig=k;$('#figBtn').innerHTML=figIcon(k);$('#figBtn').setAttribute('aria-label',FIG[k].name);S.p={};for(const q of FIG[k].params)if(!q.get)S.p[q.k]=q.v;
   buildParams();rebuildBody(true);
@@ -844,5 +863,6 @@ new ResizeObserver(()=>{render();renderInfo()}).observe(document.body);
 
 setFigure(S.fig);
 </script>
+<div id="toast" hidden></div>
 </body>
 </html>
