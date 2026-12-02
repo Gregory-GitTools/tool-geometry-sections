@@ -776,7 +776,9 @@ svg.addEventListener('pointerdown',e=>{
   const key=e.target.dataset&&e.target.dataset.h;
   if(key&&!body.curved){const i=grabHandle(key);if(i>=0){hdrag={i};svg.setPointerCapture(e.pointerId);svg.classList.add('hdrag')}return}
   drag={x:e.clientX,y:e.clientY};svg.setPointerCapture(e.pointerId);svg.classList.add('drag')});
-svg.addEventListener('pointermove',e=>{if(hdrag){const r=svg.getBoundingClientRect();dragHandle(e.clientX-r.left,e.clientY-r.top);return}if(!drag)return;S.az-=(e.clientX-drag.x)*0.4;S.el=Math.max(-89,Math.min(89,S.el+(e.clientY-drag.y)*0.4));drag={x:e.clientX,y:e.clientY};render()});
+svg.addEventListener('pointermove',e=>{if(hdrag){const r=svg.getBoundingClientRect();dragHandle(e.clientX-r.left,e.clientY-r.top);return}if(!drag)return;
+  // вращение без упоров: фигура переворачивается через верх и низ; вверх ногами горизонталь работает зеркально, чтобы фигура шла за мышью
+  S.az-=(e.clientX-drag.x)*0.4*(Math.cos(S.el*RAD)<0?-1:1);S.el=((S.el+(e.clientY-drag.y)*0.4)%360+540)%360-180;drag={x:e.clientX,y:e.clientY};render()});
 const endDrag=()=>{drag=null;hdrag=null;svg.classList.remove('drag','hdrag')};
 svg.addEventListener('pointerup',endDrag);svg.addEventListener('pointercancel',endDrag);
 svg.addEventListener('wheel',e=>{e.preventDefault();S.zoom=Math.max(.3,Math.min(5,S.zoom*Math.exp(-e.deltaY*0.0012)));render()},{passive:false});
