@@ -39,6 +39,13 @@ input[type=number]{width:86px;text-align:right}
 .planebox{display:grid}
 .planebox>div{grid-area:1/1}
 .planebox>.off{visibility:hidden}
+#view .hit{fill:transparent;cursor:pointer}
+#view .hv,#view .hs,#view .hp{pointer-events:none;transition:r .12s}
+#view .hv{fill:#fff;stroke:#1d2430;stroke-width:1.5}
+#view .hs{fill:#d9480f;stroke:#fff;stroke-width:1.5}
+#view .hp{fill:#2563eb;stroke:#fff;stroke-width:2}
+#view .hit:hover+circle{r:7.5}
+#view.hdrag,#view.hdrag .hit{cursor:grabbing}
 #iso{position:absolute;top:12px;right:12px;font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
 #iso.on{background:var(--soft);box-shadow:inset 0 2px 5px rgba(0,0,0,.13);font-weight:600}
 #shape{width:100%;height:250px;display:block;background:var(--bg);border-radius:10px}
@@ -312,8 +319,9 @@ for(const [id,k] of sliders){
   $('#'+id+'N').addEventListener('input',e=>{const x=parseFloat(e.target.value);if(!isFinite(x))return;S.ang[k]=x;$('#'+id).value=x;update()});
 }
 function edgeList(){return body.E.filter(e=>body.labels[e.a]&&body.labels[e.b]&&e.faces.length===2).map(e=>({e:[e.a,e.b],name:body.labels[e.a]+body.labels[e.b]}))}
+let ptsShow=[];
 function buildPts(){
-  const box=$('#ptsBox');box.innerHTML='';
+  const box=$('#ptsBox');box.innerHTML='';ptsShow=[];
   if(body.curved){box.innerHTML='';return}
   const E=edgeList();
   S.pts.forEach((sp,i)=>{
@@ -327,7 +335,7 @@ function buildPts(){
       out.textContent=p.v!==undefined?'':`${body.labels[p.e[0]]}X = ${fmt(p.t*len(sub(body.V[p.e[1]],body.V[p.e[0]])))}`};
     sel.onchange=()=>{const v=sel.value;S.pts[i]=v[0]==='v'?{v:+v.slice(1)}:{e:v.slice(1).split(',').map(Number),t:+rng.value||.5};show();update()};
     rng.oninput=()=>{S.pts[i].t=+rng.value;show();update()};
-    show();box.appendChild(row);
+    show();ptsShow.push(show);box.appendChild(row);
   });
 }
 function setMode(m){
@@ -348,7 +356,7 @@ $('#show').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.show=b.
 for(const id of ['oPlane','oHidden','oLabels','oDims'])$('#'+id).onchange=render;
 
 function rebuildBody(reset){
-  body=FIG[S.fig].build(S.p);
+  body=FIG[S.fig].build(S.p);body.edges=edgeList();
   if(reset){S.ang.h=+(body.H/2).toFixed(2);S.ang.s=0;S.pts=body.defPts?body.defPts.map(x=>({...x})):[]}
   else{S.ang.h=Math.min(S.ang.h,body.H);if(S.pts.length&&S.pts.some(p=>(p.v??Math.max(...p.e))>=body.V.length))S.pts=body.defPts.map(x=>({...x}))}
   $('#pmode').children[1].disabled=body.curved;
@@ -433,7 +441,14 @@ function render(){
     body.labels.forEach((t,i)=>{if(!piece||piece.keep[i]||sec.pts.some(q=>q.src.v===i))lab(P(body.V[i]),t,'#1d2430')});
     if(n&&n<=16)sec.pts.forEach((q,i)=>{if(q.src.v===undefined||!body.labels[q.src.v])lab(secP[i],names[i],'#d9480f')});
   }
-  if(S.mode==='pts'&&!body.curved&&plane.P)for(const p of plane.P){const a=P(p);h+=`<circle cx="${a[0]}" cy="${a[1]}" r="3.6" fill="#2563eb" stroke="#fff" stroke-width="1.5"/>`}
+  // ручки: вершины фигуры (белые), точки пересечения (оранжевые), опорные точки плоскости (синие)
+  proj=P;
+  if(!body.curved){
+    const hd=(a,cls,key,r)=>`<circle class="hit" data-h="${key}" cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="12"/><circle class="${cls}" cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="${r}"/>`;
+    body.V.forEach((p,i)=>{if(!piece||piece.keep[i])h+=hd(P(p),'hv','v'+i,4.5)});
+    sec.pts.forEach((q,i)=>{if(q.src.v===undefined)h+=hd(secP[i],'hs','s'+i,5)});
+    if(S.mode==='pts'&&plane.P)plane.P.forEach((p,i)=>{h+=hd(P(p),'hp','p'+i,6)});
+  }
   if($('#oDims').checked&&n>=3&&n<=16){
     const sc2=centroid(secP.map(p=>[p[0],p[1],0]));
     for(let i=0;i<n;i++){const a=secP[i],b=secP[(i+1)%n],m=[(a[0]+b[0])/2,(a[1]+b[1])/2],d=[m[0]-sc2[0],m[1]-sc2[1]],l=Math.hypot(...d)||1;
@@ -551,10 +566,45 @@ function renderInfo(){
 }
 
 /* ---------- вращение вида ---------- */
-let drag=null;
-svg.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};svg.setPointerCapture(e.pointerId);svg.classList.add('drag')});
-svg.addEventListener('pointermove',e=>{if(!drag)return;S.az-=(e.clientX-drag.x)*0.4;S.el=Math.max(-89,Math.min(89,S.el+(e.clientY-drag.y)*0.4));drag={x:e.clientX,y:e.clientY};render()});
-const endDrag=()=>{drag=null;svg.classList.remove('drag')};
+let drag=null,hdrag=null,proj=null;
+const specOf=q=>q.v!==undefined?{v:q.v}:{e:[...q.e],t:q.t};
+const okPts=pts=>{const P=pts.map(ptPos),eps=1e-6*body.size*body.size;return len(cross(sub(P[1],P[0]),sub(P[2],P[0])))>eps};
+// делает точку handle-ключа опорной точкой плоскости; возвращает её номер или -1
+function grabHandle(key){
+  const spec=key[0]==='v'?{v:+key.slice(1)}:key[0]==='s'?specOf(sec.pts[+key.slice(1)].src):null;
+  if(S.mode!=='pts'){
+    // текущая плоскость переводится в три точки сечения (треугольник наибольшей площади)
+    const sp=sec.pts.map(q=>specOf(q.src));let best=null,bA=0;
+    for(let i=0;i<sp.length;i++)for(let j=i+1;j<sp.length;j++)for(let k=j+1;k<sp.length;k++){
+      const a=len(cross(sub(sec.pts[j].p,sec.pts[i].p),sub(sec.pts[k].p,sec.pts[i].p)));if(a>bA){bA=a;best=[sp[i],sp[j],sp[k]]}}
+    S.pts=best||body.defPts.map(x=>({...x}));buildPts();setMode('pts');
+  }
+  if(key[0]==='p')return +key.slice(1);
+  const pos=ptPos(spec);
+  const same=S.pts.findIndex(p=>len(sub(ptPos(p),pos))<1e-9*body.size);
+  if(same>=0){S.pts[same]=spec;return same}
+  const order=[0,1,2].sort((a,b)=>len(sub(ptPos(S.pts[a]),pos))-len(sub(ptPos(S.pts[b]),pos)));
+  for(const j of order){const c=S.pts.slice();c[j]=spec;if(okPts(c)){S.pts=c;ptsShow.forEach(f=>f());update();return j}}
+  return -1;
+}
+// ведёт опорную точку по ближайшему ребру на экране, у концов ребра — прилипает к вершине
+function dragHandle(mx,my){
+  let best=null;
+  for(const ed of body.edges){const A=proj(body.V[ed.e[0]]),B=proj(body.V[ed.e[1]]),dx=B[0]-A[0],dy=B[1]-A[1],L2=dx*dx+dy*dy||1;
+    const t=Math.max(0,Math.min(1,((mx-A[0])*dx+(my-A[1])*dy)/L2)),d=Math.hypot(A[0]+dx*t-mx,A[1]+dy*t-my);
+    if(!best||d<best.d)best={d,t,e:ed.e,L:Math.sqrt(L2)}}
+  if(!best)return;
+  const spec=best.t*best.L<10?{v:best.e[0]}:(1-best.t)*best.L<10?{v:best.e[1]}:{e:[...best.e],t:Math.round(best.t*100)/100};
+  const c=S.pts.slice();c[hdrag.i]=spec;
+  if(JSON.stringify(c[hdrag.i])===JSON.stringify(S.pts[hdrag.i])||!okPts(c))return;
+  S.pts=c;ptsShow.forEach(f=>f());update();
+}
+svg.addEventListener('pointerdown',e=>{
+  const key=e.target.dataset&&e.target.dataset.h;
+  if(key&&!body.curved){const i=grabHandle(key);if(i>=0){hdrag={i};svg.setPointerCapture(e.pointerId);svg.classList.add('hdrag')}return}
+  drag={x:e.clientX,y:e.clientY};svg.setPointerCapture(e.pointerId);svg.classList.add('drag')});
+svg.addEventListener('pointermove',e=>{if(hdrag){const r=svg.getBoundingClientRect();dragHandle(e.clientX-r.left,e.clientY-r.top);return}if(!drag)return;S.az-=(e.clientX-drag.x)*0.4;S.el=Math.max(-89,Math.min(89,S.el+(e.clientY-drag.y)*0.4));drag={x:e.clientX,y:e.clientY};render()});
+const endDrag=()=>{drag=null;hdrag=null;svg.classList.remove('drag','hdrag')};
 svg.addEventListener('pointerup',endDrag);svg.addEventListener('pointercancel',endDrag);
 svg.addEventListener('wheel',e=>{e.preventDefault();S.zoom=Math.max(.3,Math.min(5,S.zoom*Math.exp(-e.deltaY*0.0012)));render()},{passive:false});
 $('#iso').onclick=()=>{S.az=45;S.el=ISO_EL;S.zoom=1;render()};
