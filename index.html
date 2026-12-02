@@ -78,7 +78,6 @@ input[type=number]{width:86px;text-align:right}
 .tbtn:hover{background:#fff;border-color:#aab3c0}
 .tbtn.open{z-index:70;background:#fff;border-color:var(--accent);box-shadow:0 0 0 3px rgba(217,72,15,.25)}
 .tbtn svg{width:44px;height:44px}
-.tbtn b{position:absolute;top:2px;left:5px;font-size:11px;color:var(--muted)}
 #figBtn{top:60px}
 #drPlane{top:120px}
 #drDims{top:180px}
@@ -90,9 +89,13 @@ input[type=number]{width:86px;text-align:right}
 .fdcell{position:absolute;top:0;left:0;width:64px;height:64px;will-change:transform}
 .fdcell[hidden]{display:none}
 .fdrum:not(.closed) .fdbtn{pointer-events:auto}
-.fdbtn{display:grid;place-items:center;width:64px;height:64px;padding:0;border-radius:50%;cursor:pointer;background:#fff;border:2px solid #c9d0db;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.fdbtn{position:relative;display:grid;place-items:center;width:64px;height:64px;padding:0;border-radius:50%;cursor:pointer;background:#fff;border:2px solid #c9d0db;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .fdbtn svg{width:48px;height:48px}
 .fdbtn.on{background:var(--soft);border-color:var(--accent);box-shadow:inset 0 2px 6px rgba(0,0,0,.2),0 0 0 3px rgba(217,72,15,.45)}
+/* включённый пункт — крестик в углу кнопки, нажатие снимает */
+.fdx{position:absolute;top:-5px;right:-5px;width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid var(--ink);display:none;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.fdx svg{width:12px;height:12px}
+.fdbtn.on .fdx{display:grid}
 .fdlabel{position:absolute;top:50%;right:calc(100% + 14px);transform:translateY(-50%);white-space:nowrap;pointer-events:none;color:#fff;font-weight:600;font-size:17px;text-shadow:0 0 3px #000,0 0 7px #000}
 #shape{width:100%;height:250px;display:block;background:var(--bg);border-radius:10px}
 #facts{margin-top:10px}
@@ -133,8 +136,8 @@ input[type=number]{width:86px;text-align:right}
   <div id="strip"></div>
   <button id="iso" class="on" type="button" aria-label="Изометрия"><svg viewBox="-12 -12 24 24"><path d="M0 0V-10.5M0 0-9.1 5.25M0 0 9.1 5.25" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle r="2.2" fill="currentColor"/></svg></button>
   <button id="figBtn" class="tbtn" type="button"></button>
-  <button id="drPlane" class="tbtn" type="button" aria-label="Плоскость"><b>1</b><svg viewBox="-24 -24 48 48"><path d="M-21 11-7-11H21L7 11Z" fill="rgba(37,99,235,.18)" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/></svg></button>
-  <button id="drDims" class="tbtn" type="button" aria-label="Размеры"><b>2</b><svg viewBox="-24 -24 48 48"><path d="M-17 2H17M-17-3V7M17-3V7" stroke="#d9480f" stroke-width="2"/><text x="0" y="-5" text-anchor="middle" font-size="13" font-weight="700" fill="#d9480f" font-family="system-ui,sans-serif">4,3</text><path d="M-12 20A9 9 0 0 1-3 11" fill="none" stroke="#7c2d12" stroke-width="2"/><text x="6" y="21" font-size="12" font-weight="700" fill="#7c2d12" font-family="system-ui,sans-serif">°</text></svg></button>
+  <button id="drPlane" class="tbtn" type="button" aria-label="Плоскость"><svg viewBox="-24 -24 48 48"><path d="M-21 11-7-11H21L7 11Z" fill="rgba(37,99,235,.18)" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/></svg></button>
+  <button id="drDims" class="tbtn" type="button" aria-label="Размеры"><svg viewBox="-24 -24 48 48"><path d="M-17 2H17M-17-3V7M17-3V7" stroke="#d9480f" stroke-width="2"/><text x="0" y="-5" text-anchor="middle" font-size="13" font-weight="700" fill="#d9480f" font-family="system-ui,sans-serif">4,3</text><path d="M-12 20A9 9 0 0 1-3 11" fill="none" stroke="#7c2d12" stroke-width="2"/><text x="6" y="21" font-size="12" font-weight="700" fill="#7c2d12" font-family="system-ui,sans-serif">°</text></svg></button>
   <!-- состояние галочек и режима показа; управляются барабанами 1 и 2 -->
   <div hidden>
   <div class="seg" id="show">
@@ -350,14 +353,14 @@ function figIcon(k){
 const DICON={"all": "<svg viewBox=\"-24 -24 48 48\"><path d=\"M-13 -15H13V15H-13Z\" fill=\"rgba(29,36,48,.08)\" stroke=\"#1d2430\" stroke-width=\"2\"/><path d=\"M-13 4 13 -6\" stroke=\"#d9480f\" stroke-width=\"2.5\"/></svg>", "low": "<svg viewBox=\"-24 -24 48 48\"><path d=\"M-13 -15H13V-6\" fill=\"none\" stroke=\"#1d2430\" stroke-width=\"1.5\" stroke-dasharray=\"3 3\" opacity=\".45\"/><path d=\"M-13 4V-15\" fill=\"none\" stroke=\"#1d2430\" stroke-width=\"1.5\" stroke-dasharray=\"3 3\" opacity=\".45\"/><path d=\"M-13 4 13 -6V15H-13Z\" fill=\"rgba(29,36,48,.12)\" stroke=\"#1d2430\" stroke-width=\"2\"/><path d=\"M-13 4 13 -6\" stroke=\"#d9480f\" stroke-width=\"2.5\"/></svg>", "up": "<svg viewBox=\"-24 -24 48 48\"><path d=\"M-13 4V15H13V-6\" fill=\"none\" stroke=\"#1d2430\" stroke-width=\"1.5\" stroke-dasharray=\"3 3\" opacity=\".45\"/><path d=\"M-13 4 13 -6V-15H-13Z\" fill=\"rgba(29,36,48,.12)\" stroke=\"#1d2430\" stroke-width=\"2\"/><path d=\"M-13 4 13 -6\" stroke=\"#d9480f\" stroke-width=\"2.5\"/></svg>", "plane": "<svg viewBox=\"-24 -24 48 48\"><path d=\"M-21 11-7-11H21L7 11Z\" fill=\"rgba(37,99,235,.18)\" stroke=\"#2563eb\" stroke-width=\"2\" stroke-linejoin=\"round\"/></svg>", "hatch": "<svg viewBox=\"-24 -24 48 48\"><clipPath id=\"icHatch\"><path d=\"M0-16 16 0 0 16-16 0Z\"/></clipPath><g clip-path=\"url(#icHatch)\" stroke=\"#d9480f\" stroke-width=\"2\"><path d=\"M-24 8 8-24M-24 16 16-24M-24 24 24-24M-16 24 24-16M-8 24 24-8M-24 0 0-24\"/></g><path d=\"M0-16 16 0 0 16-16 0Z\" fill=\"none\" stroke=\"#d9480f\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/></svg>", "hidden": "<svg viewBox=\"-24 -24 48 48\"><path d=\"M-14-8H8V14H-14Z\" fill=\"none\" stroke=\"#1d2430\" stroke-width=\"2\"/><path d=\"M-14-8-6-15H15V7L8 14M8-8 15-15\" fill=\"none\" stroke=\"#1d2430\" stroke-width=\"2\" stroke-linejoin=\"round\"/><path d=\"M-14 14-6 7H15M-6 7V-15\" fill=\"none\" stroke=\"#1d2430\" stroke-width=\"1.6\" stroke-dasharray=\"3 2.5\"/></svg>", "dims": "<svg viewBox=\"-24 -24 48 48\"><path d=\"M-18 8H18M-18 3V13M18 3V13\" stroke=\"#d9480f\" stroke-width=\"2\"/><text x=\"0\" y=\"-2\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"700\" fill=\"#d9480f\" font-family=\"system-ui,sans-serif\">4,3</text></svg>", "angles": "<svg viewBox=\"-24 -24 48 48\"><path d=\"M-16 14H18M-16 14 8-16\" fill=\"none\" stroke=\"#1d2430\" stroke-width=\"2\" stroke-linecap=\"round\"/><path d=\"M-4 14A12 12 0 0 0-8.5 4.6\" fill=\"none\" stroke=\"#7c2d12\" stroke-width=\"2\"/><text x=\"9\" y=\"6\" text-anchor=\"middle\" font-size=\"13\" font-weight=\"700\" fill=\"#7c2d12\" font-family=\"system-ui,sans-serif\">°</text></svg>", "labels": "<svg viewBox=\"-24 -24 48 48\"><text x=\"0\" y=\"11\" text-anchor=\"middle\" font-size=\"32\" font-style=\"italic\" font-weight=\"700\" fill=\"#1d2430\" font-family=\"Times New Roman,Georgia,serif\">A</text></svg>", "points": "<svg viewBox=\"-24 -24 48 48\"><path d=\"M-15 13 0-14 15 13Z\" fill=\"none\" stroke=\"#1d2430\" stroke-width=\"1.8\" stroke-linejoin=\"round\"/><g fill=\"#fff\" stroke=\"#1d2430\" stroke-width=\"2\"><circle cx=\"-15\" cy=\"13\" r=\"4\"/><circle cx=\"0\" cy=\"-14\" r=\"4\"/><circle cx=\"15\" cy=\"13\" r=\"4\"/></g></svg>"};
 // барабан: кнопки по дуге, в центре крупно, к краям темнее и прозрачнее, по кругу.
 // Крутится пальцем или колёсиком, встаёт ближайшей кнопкой в центр; нажатая кнопка докручивается и срабатывает.
-// items: [{icon, name, on()}]; pick(i) — действие, вернёт true — барабан закрывается
+// items: [{icon, name, on(), x}]; x — у включённого крестик в углу; pick(i) — действие, вернёт true — барабан закрывается
 function makeDrum(toggle,items,pick,startAt){
   const BTN=64,GAP=78,DETENT=0.7,n=items.length;
   const shade=document.createElement('div');shade.className='fdshade';shade.hidden=true;
   const box=document.createElement('div');box.className='fdrum closed';
   shade.append(box);document.body.append(shade);
   const cells=items.map(it=>{const cell=document.createElement('div');cell.className='fdcell';
-    cell.innerHTML=`<button class="fdbtn" type="button" aria-label="${it.name}">${it.icon}</button><span class="fdlabel">${it.name}</span>`;return cell});
+    cell.innerHTML=`<button class="fdbtn" type="button" aria-label="${it.name}">${it.icon}${it.x?'<i class="fdx"><svg viewBox="0 0 12 12"><path d="M2 2 10 10M10 2 2 10" stroke="#1d2430" stroke-width="2.4" stroke-linecap="round"/></svg></i>':''}</button><span class="fdlabel">${it.name}</span>`;return cell});
   box.append(...cells);
   const mark=()=>cells.forEach((c,i)=>c.firstChild.classList.toggle('on',items[i].on()));
   let raw=0,target=0,frame=0,onArrive=null;
@@ -432,8 +435,9 @@ const FKEYS=Object.keys(FIG);
 const figDrum=makeDrum($('#figBtn'),FKEYS.map(k=>({icon:figIcon(k),name:FIG[k].name,on:()=>S.fig===k})),
   i=>{if(FKEYS[i]!==S.fig)setFigure(FKEYS[i]);return true},()=>FKEYS.indexOf(S.fig));
 // галочка как кнопка барабана: нажатие переключает её, барабан остаётся открытым
-const chk=(id,icon,name)=>({icon:DICON[icon],name,on:()=>$('#'+id).checked,act(){const c=$('#'+id);c.checked=!c.checked;c.onchange()}});
-const shw=(v,icon,name)=>({icon:DICON[icon],name,on:()=>S.show===v,act(){$(`#show [data-v="${v}"]`).click()}});
+const chk=(id,icon,name)=>({icon:DICON[icon],name,x:1,on:()=>$('#'+id).checked,act(){const c=$('#'+id);c.checked=!c.checked;c.onchange()}});
+// часть фигуры: повторное нажатие (крестик) возвращает «Целиком»
+const shw=(v,icon,name)=>({icon:DICON[icon],name,x:v!=='all',on:()=>S.show===v,act(){$(`#show [data-v="${S.show===v?'all':v}"]`).click()}});
 const PLANE_ITEMS=[shw('all','all','Целиком'),shw('low','low','Нижняя часть'),shw('up','up','Верхняя часть'),
   chk('oPlane','plane','Плоскость'),chk('oHatch','hatch','Штриховка'),chk('oHidden','hidden','Невидимые линии')];
 const DIMS_ITEMS=[chk('oDims','dims','Размеры сторон'),chk('oAngles','angles','Размеры углов'),
