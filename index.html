@@ -84,7 +84,24 @@ input[type=number]{width:86px;text-align:right}
 #figBtn{top:60px}
 #drPlane{top:120px}
 #drDims{top:180px}
-#drSet{top:240px}
+#drEdit{top:240px}
+#drSet{top:300px}
+.tbtn.on{background:var(--soft);box-shadow:inset 0 2px 5px rgba(0,0,0,.13)}
+#view .fd{cursor:pointer}
+#view .fd rect{fill:#fff;stroke:#0f766e;stroke-width:1.3}
+#view .fd text{font:600 12px system-ui,sans-serif;fill:#0f766e}
+#view .fd:hover rect{fill:#ecfdf5}
+#fdIn{position:absolute;z-index:20;width:78px;padding:3px 6px;font:600 13px system-ui,sans-serif;border:2px solid #0f766e;border-radius:6px;transform:translate(-50%,-50%)}
+#facts .how{margin:0 0 8px;padding:5px 12px;font:inherit;font-size:13px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);cursor:pointer}
+#facts .how:hover{border-color:#aab3c0}
+#howDlg{max-width:680px;width:calc(100% - 32px);max-height:calc(100% - 32px);padding:0;border:0;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.35);color:var(--ink)}
+#howDlg::backdrop{background:rgba(15,20,30,.45)}
+#howDlg .hb{padding:18px 22px 22px;line-height:1.5}
+#howDlg h3{margin:0 40px 6px 0;font-size:19px}
+#howDlg h4{margin:18px 0 4px;font-size:15px}
+#howDlg p,#howDlg ol,#howDlg ul{margin:4px 0}
+#howDlg .q{padding:8px 12px;margin:8px 0;border-left:4px solid #6b7280;background:var(--bg);border-radius:0 8px 8px 0}
+#howDlg .x{position:sticky;top:0;float:right;margin:10px 10px 0 0;width:38px;height:38px;border:1px solid var(--line);border-radius:50%;background:#fff;font-size:20px;cursor:pointer}
 #toast{position:fixed;left:50%;bottom:24px;z-index:80;transform:translateX(-50%);max-width:calc(100% - 32px);padding:10px 16px;border-radius:10px;background:var(--ink);color:#fff;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.3);transition:opacity .3s}
 #toast[hidden]{display:block;opacity:0;pointer-events:none}
 .fdshade{position:fixed;inset:0;z-index:60;background:rgba(15,20,30,0);touch-action:none;transition:background .25s}
@@ -152,6 +169,8 @@ input[type=number]{width:86px;text-align:right}
   <button id="figBtn" class="tbtn" type="button"></button>
   <button id="drPlane" class="tbtn" type="button" aria-label="Плоскость"><svg viewBox="-24 -24 48 48"><path d="M-21 11-7-11H21L7 11Z" fill="rgba(37,99,235,.18)" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/></svg></button>
   <button id="drDims" class="tbtn" type="button" aria-label="Размеры"><svg viewBox="-24 -24 48 48"><path d="M-17 2H17M-17-3V7M17-3V7" stroke="#d9480f" stroke-width="2"/><text x="0" y="-5" text-anchor="middle" font-size="13" font-weight="700" fill="#d9480f" font-family="system-ui,sans-serif">4,3</text><path d="M-12 20A9 9 0 0 1-3 11" fill="none" stroke="#7c2d12" stroke-width="2"/><text x="6" y="21" font-size="12" font-weight="700" fill="#7c2d12" font-family="system-ui,sans-serif">°</text></svg></button>
+  <button id="drEdit" class="tbtn" type="button" aria-label="Размеры фигуры"><svg viewBox="-24 -24 48 48"><path d="M-13 13-11 4 6-13 13-6-4 11Z" fill="none" stroke="#0f766e" stroke-width="2.4" stroke-linejoin="round"/><path d="M2-9 9-2M-11 4-4 11" stroke="#0f766e" stroke-width="2.4"/></svg></button>
+  <input id="fdIn" type="number" step="0.1" hidden>
   <button id="drSet" class="tbtn" type="button" aria-label="Настройки"><svg viewBox="-24 -24 48 48"><circle r="14" fill="none" stroke="#1d2430" stroke-width="6" stroke-dasharray="5.5 5.5"/><circle r="10.5" fill="none" stroke="#1d2430" stroke-width="5"/></svg></button>
   <!-- состояние галочек и режима показа; управляются барабанами 1 и 2 -->
   <div hidden>
@@ -172,6 +191,39 @@ input[type=number]{width:86px;text-align:right}
   </div>
   <svg id="vnav" viewBox="-67 -67 134 134"></svg>
 </main>
+<dialog id="howDlg"><button class="x" type="button" aria-label="Закрыть">×</button><div class="hb">
+<h3>Расстояние между скрещивающимися прямыми</h3>
+<h4>Что значит «скрещиваются»</h4>
+<p>Дорожная развязка: одна дорога идёт по мосту, другая — под ним наискосок. Они не встречаются и не параллельны. Так ведут себя скрещивающиеся прямые: через них нельзя провести одну плоскость.</p>
+<h4>Что такое расстояние между ними</h4>
+<p>Натяните нитку от одной прямой к другой так, чтобы она была как можно короче. Такая нитка подходит к <b>обеим</b> прямым <b>под прямым углом</b> — это <b>общий перпендикуляр</b>. Его длина и есть расстояние.</p>
+<p class="q">Расстояние между скрещивающимися прямыми — длина их общего перпендикуляра. На чертеже — серый пунктир «d = …».</p>
+<h4>Три школьных способа</h4>
+<ol>
+<li><b>Увидеть готовый перпендикуляр.</b> В кубе ребро AA₁ и ребро CD: ребро AD подходит к обоим под прямым углом, значит d = AD = a.</li>
+<li><b>Посмотреть «вдоль» одной прямой.</b> Она превращается в точку, вторая остаётся линией. Остаётся плоская задача: расстояние от точки до прямой.</li>
+<li><b>Плоскость, параллельная второй прямой.</b> Через одну прямую проводят плоскость, параллельную другой; расстояние равно расстоянию от любой точки второй прямой до этой плоскости.</li>
+</ol>
+<h4>Пример: куб, прямые AC₁ и BD</h4>
+<ol>
+<li>BD ⟂ AC (диагонали квадрата) и BD ⟂ AA₁ (ребро вертикально), значит BD перпендикулярна плоскости ACC₁A₁.</li>
+<li>Если смотреть вдоль BD, она превращается в точку O — середину AC, а AC₁ лежит в этой плоскости целиком.</li>
+<li>Плоская задача: расстояние от O до AC₁ в прямоугольнике ACC₁A₁ со сторонами a√2 и a.</li>
+<li>В прямоугольном треугольнике ACC₁ высота из C на гипотенузу: h = (a√2 · a) / (a√3) = a√6/3.</li>
+<li>O — середина AC, поэтому она вдвое ближе к AC₁: <b>d = a√6/6</b>.</li>
+</ol>
+<h4>Формула для старших классов</h4>
+<p>d = |(w, u, v)| / |u × v|, где u, v — направляющие векторы прямых, w — вектор от точки одной прямой к точке другой. Это объём «коробки» на трёх векторах, делённый на площадь её основания, — то есть её высота.</p>
+<h4>Посмотреть и почитать</h4>
+<ul>
+<li><a href="https://videouroki.net/video/7-skrieshchivaiushchiiesia-priamyie.html" target="_blank" rel="noopener">Videouroki.net — «Скрещивающиеся прямые»</a> (видео, пример с эстакадой и кубом)</li>
+<li><a href="https://www.youtube.com/watch?v=THw-hRiGlIQ" target="_blank" rel="noopener">YouTube — «Скрещивающиеся прямые»</a></li>
+<li><a href="https://interneturok.ru/h/biblioteka/geometriia/11-klass/rasstoyanie-mezhdu-skreshivayushimisya-pryamimi/1" target="_blank" rel="noopener">InternetUrok — видеоурок 11 класса</a></li>
+<li><a href="https://maximumtest.ru/uchebnik/10-klass/matematika/rasstoyaniye-mezhdu-skreshchivayushchimisya-pryamymi" target="_blank" rel="noopener">Maximumtest — учебник 10 класса</a></li>
+<li><a href="https://100points.ru/wiki/math/rasstoyanie-mezhdu-skreshchivayushchimisya-pryamymi-base/" target="_blank" rel="noopener">100points — теория и разбор задач</a></li>
+<li><a href="https://mathus.ru/math/dll.pdf" target="_blank" rel="noopener">Методичка И. В. Яковлева (PDF)</a></li>
+</ul>
+</div></dialog>
 <aside id="info">
   <h2 style="margin-top:4px" id="infoTitle">Сечение в натуральную величину</h2>
   <svg id="shape"></svg>
@@ -287,7 +339,7 @@ const FIG={
 };
 
 /* ---------- состояние ---------- */
-const S={fig:'cube',task:'sec',lines:[],nl:2,p:{},mode:'ang',ang:{al:30,ph:45,h:2,s:0},pts:[],show:'all',az:45,el:ISO_EL,zoom:1};
+const S={fig:'cube',task:'sec',edit:false,lines:[],nl:2,p:{},mode:'ang',ang:{al:30,ph:45,h:2,s:0},pts:[],show:'all',az:45,el:ISO_EL,zoom:1};
 let body,plane,sec,piece,lines;
 
 /* ---------- сечение и отсечение ---------- */
@@ -475,20 +527,22 @@ function setFigure(k){
   S.fig=k;$('#figBtn').innerHTML=figIcon(k);$('#figBtn').setAttribute('aria-label',FIG[k].name);S.p={};for(const q of FIG[k].params)if(!q.get)S.p[q.k]=q.v;
   buildParams();rebuildBody(true);
 }
+// новое значение размера (из панели или с чертежа); false — недопустимое
+function setParam(k,x,except=null){
+  const q=FIG[S.fig].params.find(z=>z.k===k);if(!q||!isFinite(x))return false;
+  const p={...S.p};
+  if(q.get){if(!q.set(p,x))return false}
+  else{if(x<=0||(q.min!=null&&x<q.min)||(q.max!=null&&x>q.max)||(q.int&&x!==Math.round(x)))return false;p[q.k]=x}
+  if(S.fig==='frustum'&&p.b>=p.a)return false;
+  S.p=p;refreshParams(except);rebuildBody(q.k==='n');return true;
+}
 function buildParams(){
   const box=$('#params');box.innerHTML='';
   for(const q of FIG[S.fig].params){
     const row=document.createElement('div');row.className='row'+(q.get?' derived':'');
     row.innerHTML=`<label>${q.l}</label><input type="number" step="${q.int?1:0.1}" ${q.min!=null?`min="${q.min}"`:'min="0"'} ${q.max!=null?`max="${q.max}"`:''}>`;
     const inp=row.querySelector('input');inp.dataset.k=q.k;
-    inp.addEventListener('input',()=>{
-      const x=parseFloat(inp.value.replace(',','.'));if(!isFinite(x))return;
-      const p={...S.p};
-      if(q.get){if(!q.set(p,x))return}
-      else{if(x<=0||(q.min!=null&&x<q.min)||(q.max!=null&&x>q.max)||(q.int&&x!==Math.round(x)))return;p[q.k]=x}
-      if(S.fig==='frustum'&&p.b>=p.a)return;
-      S.p=p;refreshParams(inp);rebuildBody(q.k==='n');
-    });
+    inp.addEventListener('input',()=>setParam(q.k,parseFloat(inp.value.replace(',','.')),inp));
     inp.addEventListener('change',()=>refreshParams(null));
     box.appendChild(row);
   }
@@ -718,6 +772,10 @@ function render(){
       const tp=P(add(X,mul(norm(add(di,dj)),r*2)));
       h+=`<path d="M${mark.map(m=>pt(P(add(X,m)))).join('L')}" fill="none" stroke="#7c2d12" stroke-width="1.3"/><text class="ang" x="${tp[0].toFixed(1)}" y="${(tp[1]+4).toFixed(1)}" text-anchor="middle">${fmt(deg(phi),1)}°</text>`;
     }
+    if($('#oAngles').checked)for(const q of lines.pairs)if(q.kind==='skew'){
+      const a=P(q.X),b=P(q.Y);
+      h+=`<text class="ang" x="${((a[0]+b[0])/2+8).toFixed(1)}" y="${((a[1]+b[1])/2-10).toFixed(1)}">φ = ${fmt(deg(Math.acos(q.cos)),1)}°</text>`;
+    }
     for(const q of lines.pairs)if(q.kind==='int'){const a=P(q.X);h+=`<circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="3.5" fill="#1d2430" stroke="#fff" stroke-width="1.2"/>`}
     if($('#oDims').checked)for(const l of lines.L){
       const a=P(l.A),b=P(l.B),dx=b[0]-a[0],dy=b[1]-a[1],dl=Math.hypot(dx,dy)||1;let nx=dy/dl,ny=-dx/dl;if(ny>0){nx=-nx;ny=-ny}
@@ -779,7 +837,60 @@ function render(){
       boxes.push([t[0],t[1],bw]);
       h+=`<path d="M${a.mark.map(([x,y])=>pt(toS(x,y))).join('L')}" fill="none" stroke="#7c2d12" stroke-width="1.3"/><text class="ang" x="${t[0].toFixed(1)}" y="${(t[1]+4).toFixed(1)}" text-anchor="middle">${txt}</text>`}
   }
+  if(S.edit){const c0=P(C);h+=figDimsSvg(P,r,c0[0],c0[1])}
   svg.innerHTML=h;
+}
+// размеры фигуры для карандаша: отрезок {k,a,b,aux} (aux — вспомогательный, пунктиром) или угол {k,x,p,q} — при вершине x между лучами на p и q
+function figDims(r){
+  const V=body.V,p=S.p,f=S.fig,Z=[0,0,0],O=z=>[0,0,z],mid=(i,j)=>lerp(V[i],V[j],.5),foot=a=>[a[0],a[1],0];
+  if(body.curved){
+    // радиус — вправо на экране, образующая — ближняя к зрителю слева, чтобы ничего не сливалось
+    const rr=(z,R)=>add(O(z),mul(norm([r[0],r[1],0]),R)),lf=(z,R)=>add(O(z),mul(norm([-r[0],-r[1],0]),R));
+    if(f==='sphere')return[{k:'R',a:O(p.R),b:rr(p.R,p.R),aux:1}];
+    if(f==='cylinder')return[{k:'r',a:O(0),b:rr(0,p.r),aux:1},{k:'h',a:lf(0,p.r),b:lf(p.h,p.r)}];
+    if(f==='cone')return[{k:'r',a:O(0),b:rr(0,p.r),aux:1},{k:'h',a:O(0),b:O(p.h),aux:1},{k:'l',a:lf(0,p.r),b:O(p.h)},{k:'fi',x:lf(0,p.r),p:O(0),q:O(p.h)}];
+    if(f==='fcone')return[{k:'R',a:O(0),b:rr(0,p.R),aux:1},{k:'r',a:O(p.h),b:rr(p.h,p.r),aux:1},{k:'h',a:O(0),b:O(p.h),aux:1},{k:'l',a:lf(0,p.R),b:lf(p.h,p.r)}];
+    return[];
+  }
+  const n=p.n;
+  if(f==='cube'||f==='tetra')return[{k:'a',a:V[0],b:V[1]}];
+  if(f==='box')return[{k:'a',a:V[0],b:V[1]},{k:'b',a:V[0],b:V[3]},{k:'c',a:V[0],b:V[4]}];
+  if(f==='slant')return[{k:'a',a:V[0],b:V[1]},{k:'b',a:V[0],b:V[3]},{k:'l',a:V[0],b:V[4]},{k:'g',x:V[0],p:V[1],q:V[3]},
+    {k:'be',x:V[0],p:add(V[0],sub(foot(V[4]),foot(V[0]))),q:V[4],aux:[V[4],add(V[0],sub(foot(V[4]),foot(V[0])))]}];
+  if(f==='prism')return[{k:'a',a:V[0],b:V[1]},{k:'h',a:V[1],b:V[n+1]}];
+  if(f==='pyramid'){const S0=V[n],M=mid(1,2);
+    return[{k:'a',a:V[0],b:V[1]},{k:'h',a:Z,b:S0,aux:1},{k:'L',a:V[0],b:S0},{k:'ap',a:M,b:S0,aux:1},{k:'fi',x:M,p:Z,q:S0,aux:[Z,M]},{k:'ps',x:V[0],p:Z,q:S0,aux:[Z,V[0]]}]}
+  if(f==='frustum'){const M=mid(1,2),M1=mid(n+1,n+2);
+    return[{k:'a',a:V[0],b:V[1]},{k:'b',a:V[n],b:V[n+1]},{k:'h',a:Z,b:O(p.h),aux:1},{k:'fi',x:M,p:Z,q:M1,aux:[Z,M]}]}
+  return[];
+}
+// подпись-кнопка размера: нажатие открывает поле ввода на этом месте
+function fdChip(x,y,k,txt){const w=txt.length*7+12;
+  return`<g class="fd" data-k="${k}" data-x="${x.toFixed(1)}" data-y="${y.toFixed(1)}"><rect x="${(x-w/2).toFixed(1)}" y="${(y-10).toFixed(1)}" width="${w}" height="20" rx="6"/><text x="${x.toFixed(1)}" y="${(y+4).toFixed(1)}" text-anchor="middle">${txt}</text></g>`}
+function figDimsSvg(P,r,cx,cy){
+  const COL='#0f766e',pt=a=>a[0].toFixed(1)+' '+a[1].toFixed(1),qs=FIG[S.fig].params;let h='',chips='';
+  const val=k=>{const q=qs.find(z=>z.k===k);return q.get?q.get(S.p):S.p[k]};
+  const sym=k=>({fi:'φ',ps:'ψ',g:'∠BAD',be:'β',ap:'ап.'})[k]||k;
+  for(const d of figDims(r)){
+    if(d.x){
+      const X=d.x,e1=norm(sub(d.p,X)),q0=norm(sub(d.q,X)),c=Math.min(1,Math.max(-1,dot(e1,q0))),phi=Math.acos(c),e2=norm(sub(q0,mul(e1,c))),rad=body.radius*0.2;
+      if(d.aux)h+=`<path d="M${pt(P(d.aux[0]))}L${pt(P(d.aux[1]))}" stroke="${COL}" stroke-width="1.2" stroke-dasharray="4 3" fill="none"/>`;
+      const arc=idx(25).map(k=>P(add(X,add(mul(e1,Math.cos(phi*k/24)*rad),mul(e2,Math.sin(phi*k/24)*rad)))));
+      h+=`<path d="M${arc.map(pt).join('L')}" fill="none" stroke="${COL}" stroke-width="1.5"/>`;
+      const t=P(add(X,mul(norm(add(e1,q0)),rad*1.9)));
+      chips+=fdChip(t[0],t[1],d.k,`${sym(d.k)} = ${fmt(val(d.k),1)}°`);
+    }else{
+      const a=P(d.a),b=P(d.b),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+      if(d.aux)h+=`<path d="M${pt(a)}L${pt(b)}" stroke="${COL}" stroke-width="1.3" stroke-dasharray="5 3"/><circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="2.5" fill="${COL}"/>`;
+      else h+=`<path d="M${pt(a)}L${pt(b)}" stroke="${COL}" stroke-width="3" opacity=".45"/>`;
+      // подпись — от центра фигуры наружу; у вспомогательных — сбоку от линии
+      let dx=b[1]-a[1],dy=a[0]-b[0];const dl=Math.hypot(dx,dy)||1;dx/=dl;dy/=dl;
+      if(!d.aux&&(m[0]-cx)*dx+(m[1]-cy)*dy<0){dx=-dx;dy=-dy}
+      const txt=`${sym(d.k)} = ${fmt(val(d.k))}`,off=8+Math.abs(dx)*(txt.length*3.5+8)+Math.abs(dy)*12;
+      chips+=fdChip(m[0]+dx*off,m[1]+dy*off,d.k,txt);
+    }
+  }
+  return h+chips;
 }
 // дуга угла (или квадратик для прямого) у каждой вершины выпуклого многоугольника; q — точки [x,y]
 function angleMarks(q,rMax,labK){
@@ -896,7 +1007,7 @@ function renderLinesInfo(){
     }else{
       h+=fx('Взаимное положение',perp?'скрещиваются, перпендикулярны':'скрещиваются','Признак скрещивающихся прямых: одна прямая лежит в плоскости, а другая пересекает эту плоскость в точке, не лежащей на первой прямой.');
       h+=fx('Угол между прямыми',angVal(phi,'arccos',q.cos),`Угол между скрещивающимися прямыми — угол между пересекающимися прямыми, соответственно им параллельными: cos φ = |u·v| / (|u|·|v|), ${PAR}.`);
-      h+=fx('Расстояние',val(q.d,u),`Расстояние между скрещивающимися прямыми — длина их общего перпендикуляра (на чертеже серый штрих): d = |(w, u, v)| / |u × v|, w — вектор между точками прямых, ${PAR}.`);
+      h+=fx('Расстояние',val(q.d,u),`Расстояние между скрещивающимися прямыми — длина их общего перпендикуляра (на чертеже серый штрих): d = |(w, u, v)| / |u × v|, w — вектор между точками прямых, ${PAR}.`)+'<button class="how" type="button">Как найти</button>';
     }
   }
   F.innerHTML=h;
@@ -1030,6 +1141,8 @@ function dragHandle(mx,my){
   S.pts=c;ptsShow.forEach(f=>f());update();
 }
 svg.addEventListener('pointerdown',e=>{
+  const chip=e.target.closest&&e.target.closest('.fd');
+  if(chip){e.preventDefault();editDim(chip);return}
   const key=e.target.dataset&&e.target.dataset.h;
   if(key&&!body.curved){const i=grabHandle(key);if(i!==-1){hdrag={i};svg.setPointerCapture(e.pointerId);svg.classList.add('hdrag')}return}
   drag={x:e.clientX,y:e.clientY};svg.setPointerCapture(e.pointerId);svg.classList.add('drag')});
@@ -1072,6 +1185,24 @@ function toView(k){
   else goView(...VIEWS[k]);
 }
 $('#vnav').onclick=e=>{const g=e.target.closest('g');if(g)toView(g.dataset.view)};
+// карандаш: размеры фигуры на чертеже; нажатие на размер — ввод нового значения прямо там
+$('#drEdit').onclick=()=>{S.edit=!S.edit;$('#drEdit').classList.toggle('on',S.edit);closeDim();render()};
+let fdKey=null;
+function editDim(chip){
+  const k=chip.dataset.k,q=FIG[S.fig].params.find(z=>z.k===k),inp=$('#fdIn');
+  fdKey=k;inp.hidden=false;inp.style.left=chip.dataset.x+'px';inp.style.top=chip.dataset.y+'px';
+  inp.step=q.int?1:0.1;inp.value=fmt(q.get?q.get(S.p):S.p[k],3).replace(',','.');
+  setTimeout(()=>{inp.focus();inp.select()},0);
+}
+function closeDim(apply){
+  const inp=$('#fdIn');if(fdKey===null)return;const k=fdKey;fdKey=null;inp.hidden=true;
+  if(apply&&!setParam(k,parseFloat(inp.value.replace(',','.'))))toast('Такое значение недопустимо для этой фигуры');
+}
+$('#fdIn').onkeydown=e=>{if(e.key==='Enter')closeDim(true);else if(e.key==='Escape')closeDim(false)};
+$('#fdIn').onblur=()=>closeDim(true);
+$('#facts').addEventListener('click',e=>{if(e.target.closest('.how'))$('#howDlg').showModal()});
+$('#howDlg .x').onclick=()=>$('#howDlg').close();
+$('#howDlg').addEventListener('click',e=>{if(e.target===$('#howDlg'))$('#howDlg').close()});
 $('#iso').onclick=()=>goView(45,ISO_EL,1);
 new ResizeObserver(()=>{render();renderInfo()}).observe(document.body);
 
