@@ -84,8 +84,7 @@ input[type=number]{width:86px;text-align:right}
 #figBtn{top:60px}
 #drPlane{top:120px}
 #drDims{top:180px}
-#drEdit{top:240px}
-#drSet{top:300px}
+#drSet{top:240px}
 .tbtn.on{background:var(--soft);box-shadow:inset 0 2px 5px rgba(0,0,0,.13)}
 #view .fd{cursor:pointer}
 #view .fd rect{fill:#fff;stroke:#0f766e;stroke-width:1.3}
@@ -169,7 +168,6 @@ input[type=number]{width:86px;text-align:right}
   <button id="figBtn" class="tbtn" type="button"></button>
   <button id="drPlane" class="tbtn" type="button" aria-label="Плоскость"><svg viewBox="-24 -24 48 48"><path d="M-21 11-7-11H21L7 11Z" fill="rgba(37,99,235,.18)" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/></svg></button>
   <button id="drDims" class="tbtn" type="button" aria-label="Размеры"><svg viewBox="-24 -24 48 48"><path d="M-17 2H17M-17-3V7M17-3V7" stroke="#d9480f" stroke-width="2"/><text x="0" y="-5" text-anchor="middle" font-size="13" font-weight="700" fill="#d9480f" font-family="system-ui,sans-serif">4,3</text><path d="M-12 20A9 9 0 0 1-3 11" fill="none" stroke="#7c2d12" stroke-width="2"/><text x="6" y="21" font-size="12" font-weight="700" fill="#7c2d12" font-family="system-ui,sans-serif">°</text></svg></button>
-  <button id="drEdit" class="tbtn" type="button" aria-label="Размеры фигуры"><svg viewBox="-24 -24 48 48"><path d="M-13 13-11 4 6-13 13-6-4 11Z" fill="none" stroke="#0f766e" stroke-width="2.4" stroke-linejoin="round"/><path d="M2-9 9-2M-11 4-4 11" stroke="#0f766e" stroke-width="2.4"/></svg></button>
   <input id="fdIn" type="number" step="0.1" hidden>
   <button id="drSet" class="tbtn" type="button" aria-label="Настройки"><svg viewBox="-24 -24 48 48"><circle r="14" fill="none" stroke="#1d2430" stroke-width="6" stroke-dasharray="5.5 5.5"/><circle r="10.5" fill="none" stroke="#1d2430" stroke-width="5"/></svg></button>
   <!-- состояние галочек и режима показа; управляются барабанами 1 и 2 -->
@@ -187,6 +185,8 @@ input[type=number]{width:86px;text-align:right}
     <label><input type="checkbox" id="oDims" checked> Размеры сечения на чертеже</label>
     <label><input type="checkbox" id="oAngles" checked> Углы сечения на чертеже</label>
     <label><input type="checkbox" id="oPoints" checked> Точки вершин</label>
+    <label><input type="checkbox" id="oFig"> Размеры фигуры на чертеже</label>
+    <label><input type="checkbox" id="oTilt"> Наклон плоскости к основанию</label>
   </div>
   </div>
   <svg id="vnav" viewBox="-67 -67 134 134"></svg>
@@ -339,7 +339,7 @@ const FIG={
 };
 
 /* ---------- состояние ---------- */
-const S={fig:'cube',task:'sec',edit:false,lines:[],nl:2,p:{},mode:'ang',ang:{al:30,ph:45,h:2,s:0},pts:[],show:'all',az:45,el:ISO_EL,zoom:1};
+const S={fig:'cube',task:'sec',lines:[],nl:2,p:{},mode:'ang',ang:{al:30,ph:45,h:2,s:0},pts:[],show:'all',az:45,el:ISO_EL,zoom:1};
 let body,plane,sec,piece,lines;
 
 /* ---------- сечение и отсечение ---------- */
@@ -498,13 +498,16 @@ function makeDrum(toggle,items,pick,startAt){
 const FKEYS=Object.keys(FIG);
 const figDrum=makeDrum($('#figBtn'),FKEYS.map(k=>({icon:figIcon(k),name:FIG[k].name,on:()=>S.fig===k})),
   i=>{if(FKEYS[i]!==S.fig)setFigure(FKEYS[i]);return true},()=>FKEYS.indexOf(S.fig));
+DICON.fig='<svg viewBox="-24 -24 48 48"><path d="M-14-4H6V16H-14ZM-14-4-4-14H16V6L6 16M6-4 16-14" fill="none" stroke="#1d2430" stroke-width="1.8" stroke-linejoin="round"/><rect x="-19" y="-21" width="22" height="13" rx="4" fill="#fff" stroke="#0f766e" stroke-width="1.5"/><text x="-8" y="-11" text-anchor="middle" font-size="10" font-weight="700" fill="#0f766e" font-family="system-ui,sans-serif">a</text></svg>';
+DICON.tilt='<svg viewBox="-24 -24 48 48"><path d="M-18 14H20" stroke="#1d2430" stroke-width="2" stroke-linecap="round"/><path d="M-18 14 16-12" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round"/><path d="M-4 14A14 14 0 0 0-6.9 5.5" fill="none" stroke="#7c2d12" stroke-width="2"/><text x="6" y="10" text-anchor="middle" font-size="13" font-weight="700" fill="#7c2d12" font-family="system-ui,sans-serif">α</text></svg>';
 // галочка как кнопка барабана: нажатие переключает её, барабан остаётся открытым
 const chk=(id,icon,name)=>({icon:DICON[icon],name,x:1,on:()=>$('#'+id).checked,act(){const c=$('#'+id);c.checked=!c.checked;c.onchange()}});
 // часть фигуры: крестик у выбранной; у нижней/верхней он возвращает «Целиком», а «Целиком» — основа, остаётся
 const shw=(v,icon,name)=>({icon:DICON[icon],name,x:1,on:()=>S.show===v,act(){$(`#show [data-v="${S.show===v?'all':v}"]`).click()}});
 const PLANE_ITEMS=[shw('all','all','Целиком'),shw('low','low','Нижняя часть'),shw('up','up','Верхняя часть'),
   chk('oPlane','plane','Плоскость'),chk('oHatch','hatch','Штриховка'),chk('oHidden','hidden','Невидимые линии')];
-const DIMS_ITEMS=[chk('oDims','dims','Размеры сторон'),chk('oAngles','angles','Размеры углов'),
+const DIMS_ITEMS=[chk('oFig','fig','Размеры фигуры'),chk('oDims','dims','Размеры сторон'),chk('oAngles','angles','Размеры углов'),
+  chk('oTilt','tilt','Наклон к основанию'),
   chk('oLabels','labels','Названия вершин'),chk('oPoints','points','Точки вершин')];
 makeDrum($('#drPlane'),PLANE_ITEMS,i=>{PLANE_ITEMS[i].act()},()=>0);
 makeDrum($('#drDims'),DIMS_ITEMS,i=>{DIMS_ITEMS[i].act()},()=>0);
@@ -670,7 +673,7 @@ function setMode(m){
 }
 $('#pmode').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled)setMode(b.dataset.v)};
 $('#show').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.show=b.dataset.v;for(const x of $('#show').children)x.classList.toggle('on',x===b);update()};
-for(const id of ['oPlane','oHidden','oLabels','oDims','oAngles','oPoints'])$('#'+id).onchange=render;
+for(const id of ['oPlane','oHidden','oLabels','oDims','oAngles','oPoints','oTilt'])$('#'+id).onchange=render;
 $('#oHatch').onchange=()=>{render();renderInfo()};
 
 function rebuildBody(reset){
@@ -837,10 +840,11 @@ function render(){
       boxes.push([t[0],t[1],bw]);
       h+=`<path d="M${a.mark.map(([x,y])=>pt(toS(x,y))).join('L')}" fill="none" stroke="#7c2d12" stroke-width="1.3"/><text class="ang" x="${t[0].toFixed(1)}" y="${(t[1]+4).toFixed(1)}" text-anchor="middle">${txt}</text>`}
   }
-  if(S.edit){const c0=P(C);h+=figDimsSvg(P,r,c0[0],c0[1])}
+  if($('#oTilt').checked&&!plane.bad)h+=tiltSvg(P);
+  if($('#oFig').checked){const c0=P(C);h+=figDimsSvg(P,r,c0[0],c0[1])}
   svg.innerHTML=h;
 }
-// размеры фигуры для карандаша: отрезок {k,a,b,aux} (aux — вспомогательный, пунктиром) или угол {k,x,p,q} — при вершине x между лучами на p и q
+// размеры фигуры: отрезок {k,a,b,aux} (aux — вспомогательный, пунктиром) или угол {k,x,p,q} — при вершине x между лучами на p и q
 function figDims(r){
   const V=body.V,p=S.p,f=S.fig,Z=[0,0,0],O=z=>[0,0,z],mid=(i,j)=>lerp(V[i],V[j],.5),foot=a=>[a[0],a[1],0];
   if(body.curved){
@@ -863,6 +867,35 @@ function figDims(r){
   if(f==='frustum'){const M=mid(1,2),M1=mid(n+1,n+2);
     return[{k:'a',a:V[0],b:V[1]},{k:'b',a:V[n],b:V[n+1]},{k:'h',a:Z,b:O(p.h),aux:1},{k:'fi',x:M,p:Z,q:M1,aux:[Z,M]}]}
   return[];
+}
+// угол между секущей плоскостью и основанием (z=0), как в школе: из точки сечения K — перпендикуляр KH на основание,
+// из H — перпендикуляр HT на след плоскости; KT тоже перпендикулярен следу, угол KTH — искомый.
+// Если след далеко от фигуры — тот же прямоугольный треугольник у точки K: KA вниз по плоскости, KB по горизонтали
+function tiltSvg(P){
+  const n=plane.n,nh=Math.hypot(n[0],n[1]),al=deg(Math.acos(Math.min(1,Math.abs(n[2]))));
+  if(nh<1e-6||!sec.pts.length)return'';
+  const COL='#7c2d12',pt=a=>a[0].toFixed(1)+' '+a[1].toFixed(1),R0=body.radius,gn=[n[0]/nh,n[1]/nh,0];
+  const K=sec.c,H=[K[0],K[1],0],T=sub(H,mul(gn,(dot(n,H)-plane.d)/nh));
+  let X,A,B,R,h='';
+  if(len(sub(T,H))<=R0*1.4&&K[2]>1e-6*R0){
+    const t=[-gn[1],gn[0],0];
+    h+=`<path d="M${pt(P(add(T,mul(t,R0*.8))))}L${pt(P(add(T,mul(t,-R0*.8))))}" stroke="#2563eb" stroke-width="1.4" stroke-dasharray="7 4"/>`;
+    X=T;A=H;B=K;R=H;
+  }else{
+    const dn=norm(sub(mul(n,n[2]),[0,0,1])),L=R0*.6,hz=norm([dn[0],dn[1],0]);
+    X=K;B=add(K,mul(dn,L));A=add(K,mul(hz,L*Math.cos(al*RAD)));R=A;
+  }
+  // прямой угол — у основания перпендикуляра
+  const q=R0*.07,e1=norm(sub(X,R)),e2=norm(sub(B===K?K:B,R)),c1=add(R,mul(e1,q)),c2=add(R,mul(e2,q));
+  h+=`<path d="M${pt(P(X))}L${pt(P(A))}L${pt(P(B))}Z" fill="rgba(124,45,18,.06)" stroke="${COL}" stroke-width="1.4" stroke-dasharray="5 3"/>`;
+  h+=`<path d="M${pt(P(c1))}L${pt(P(add(c1,sub(c2,R))))}L${pt(P(c2))}" fill="none" stroke="${COL}" stroke-width="1.2"/>`;
+  const u1=norm(sub(A,X)),u2=norm(sub(B,X)),cs=Math.min(1,Math.max(-1,dot(u1,u2))),ph=Math.acos(cs),w2=norm(sub(u2,mul(u1,cs))),rad=R0*.22;
+  const arc=idx(25).map(k=>P(add(X,add(mul(u1,Math.cos(ph*k/24)*rad),mul(w2,Math.sin(ph*k/24)*rad)))));
+  h+=`<path d="M${arc.map(pt).join('L')}" fill="none" stroke="${COL}" stroke-width="2"/>`;
+  // подпись — снаружи треугольника, от вершины угла прочь
+  const x=P(X),m=P(lerp(A,B,.5));let dx=x[0]-m[0],dy=x[1]-m[1];const dl=Math.hypot(dx,dy)||1;
+  const tx=x[0]+dx/dl*26,ty=x[1]+dy/dl*18;
+  return h+`<text class="ang" x="${tx.toFixed(1)}" y="${(ty+4).toFixed(1)}" text-anchor="middle">α = ${fmt(al,1)}°</text>`;
 }
 // подпись-кнопка размера: нажатие открывает поле ввода на этом месте
 function fdChip(x,y,k,txt){const w=txt.length*7+12;
@@ -1142,10 +1175,12 @@ function dragHandle(mx,my){
 }
 svg.addEventListener('pointerdown',e=>{
   const chip=e.target.closest&&e.target.closest('.fd');
-  if(chip){e.preventDefault();editDim(chip);return}
+  if(chip)return
   const key=e.target.dataset&&e.target.dataset.h;
   if(key&&!body.curved){const i=grabHandle(key);if(i!==-1){hdrag={i};svg.setPointerCapture(e.pointerId);svg.classList.add('hdrag')}return}
   drag={x:e.clientX,y:e.clientY};svg.setPointerCapture(e.pointerId);svg.classList.add('drag')});
+// поле ввода открывается по завершённому нажатию: на телефоне запоздалое «нажатие мыши» после касания иначе сразу снимает с него фокус
+svg.addEventListener('click',e=>{const chip=e.target.closest&&e.target.closest('.fd');if(chip)editDim(chip)});
 svg.addEventListener('pointermove',e=>{if(hdrag){const r=svg.getBoundingClientRect();dragHandle(e.clientX-r.left,e.clientY-r.top);return}if(!drag)return;
   // вращение без упоров: фигура переворачивается через верх и низ; вверх ногами горизонталь работает зеркально, чтобы фигура шла за мышью
   S.az-=(e.clientX-drag.x)*0.4*(Math.cos(S.el*RAD)<0?-1:1);S.el=((S.el+(e.clientY-drag.y)*0.4)%360+540)%360-180;drag={x:e.clientX,y:e.clientY};render()});
@@ -1185,21 +1220,21 @@ function toView(k){
   else goView(...VIEWS[k]);
 }
 $('#vnav').onclick=e=>{const g=e.target.closest('g');if(g)toView(g.dataset.view)};
-// карандаш: размеры фигуры на чертеже; нажатие на размер — ввод нового значения прямо там
-$('#drEdit').onclick=()=>{S.edit=!S.edit;$('#drEdit').classList.toggle('on',S.edit);closeDim();render()};
-let fdKey=null;
+// размеры фигуры на чертеже: нажатие на размер — ввод нового значения прямо там
+$('#oFig').onchange=()=>{closeDim();render()};
+let fdKey=null,fdAt=0;
 function editDim(chip){
   const k=chip.dataset.k,q=FIG[S.fig].params.find(z=>z.k===k),inp=$('#fdIn');
   fdKey=k;inp.hidden=false;inp.style.left=chip.dataset.x+'px';inp.style.top=chip.dataset.y+'px';
   inp.step=q.int?1:0.1;inp.value=fmt(q.get?q.get(S.p):S.p[k],3).replace(',','.');
-  setTimeout(()=>{inp.focus();inp.select()},0);
+  fdAt=performance.now();inp.focus();inp.select();
 }
 function closeDim(apply){
   const inp=$('#fdIn');if(fdKey===null)return;const k=fdKey;fdKey=null;inp.hidden=true;
   if(apply&&!setParam(k,parseFloat(inp.value.replace(',','.'))))toast('Такое значение недопустимо для этой фигуры');
 }
 $('#fdIn').onkeydown=e=>{if(e.key==='Enter')closeDim(true);else if(e.key==='Escape')closeDim(false)};
-$('#fdIn').onblur=()=>closeDim(true);
+$('#fdIn').onblur=()=>{const inp=$('#fdIn');if(fdKey!==null&&performance.now()-fdAt<400){setTimeout(()=>{if(fdKey!==null)inp.focus()},0);return}closeDim(true)};
 $('#facts').addEventListener('click',e=>{if(e.target.closest('.how'))$('#howDlg').showModal()});
 $('#howDlg .x').onclick=()=>$('#howDlg').close();
 $('#howDlg').addEventListener('click',e=>{if(e.target===$('#howDlg'))$('#howDlg').close()});
