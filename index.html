@@ -40,6 +40,15 @@ input[type=number]{width:86px;text-align:right}
 .pt input[type=range]{grid-column:2/3;width:100%}
 .pt output{font-size:12.5px;color:var(--muted);text-align:right;white-space:nowrap}
 .pt input:disabled{opacity:.35}
+#task{margin:4px 0 2px}
+.lhead{display:flex;align-items:center;gap:8px;margin:16px 0 0;font-weight:600}
+.lhead i,#facts .chip{display:inline-block;width:16px;height:4px;border-radius:2px;flex:none}
+.tbtn:disabled{opacity:.35;cursor:default}
+#view .hl{pointer-events:none;stroke:#fff;stroke-width:2;transition:r .12s}
+#facts .lt{display:flex;align-items:center;gap:6px;font-weight:600;margin:16px 0 4px}
+#facts .fx{display:flex;justify-content:space-between;gap:10px;padding:4px 0 2px;border-top:1px solid var(--soft)}
+#facts .fx b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+#facts .rule{color:var(--muted);font-size:12.5px;margin:0 0 6px}
 .checks label{display:flex;align-items:center;gap:8px;margin:5px 0;cursor:pointer}
 .planebox{display:grid}
 .planebox>div{grid-area:1/1}
@@ -111,8 +120,10 @@ input[type=number]{width:86px;text-align:right}
 <div class="app">
 <aside>
   <h1>Сечения фигур</h1>
+  <div class="seg" id="task"><button data-v="sec" class="on">Сечение</button><button data-v="lines">Прямые</button></div>
   <h2>Размеры</h2>
   <div id="params"></div>
+  <div id="secBox">
   <h2>Секущая плоскость</h2>
   <div class="seg" id="pmode">
     <button data-v="ang" class="on">Наклон и высота</button>
@@ -126,6 +137,12 @@ input[type=number]{width:86px;text-align:right}
       <div class="sl"><label>Сдвиг от оси</label><input type="range" id="ss" step="0.01"><input type="number" id="ssN" step="0.1"></div>
     </div>
     <div id="ptsBox" class="off"></div>
+  </div>
+  </div>
+  <div id="linesBox" hidden>
+    <h2>Прямые</h2>
+    <div class="row"><label>Количество прямых</label><div class="seg" id="lcount" style="width:150px"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></div></div>
+    <div id="linesList"></div>
   </div>
 </aside>
 <main>
@@ -156,7 +173,7 @@ input[type=number]{width:86px;text-align:right}
   <svg id="vnav" viewBox="-67 -67 134 134"></svg>
 </main>
 <aside id="info">
-  <h2 style="margin-top:4px">Сечение в натуральную величину</h2>
+  <h2 style="margin-top:4px" id="infoTitle">Сечение в натуральную величину</h2>
   <svg id="shape"></svg>
   <div id="facts"></div>
 </aside>
@@ -270,8 +287,8 @@ const FIG={
 };
 
 /* ---------- состояние ---------- */
-const S={fig:'cube',p:{},mode:'ang',ang:{al:30,ph:45,h:2,s:0},pts:[],show:'all',az:45,el:ISO_EL,zoom:1};
-let body,plane,sec,piece;
+const S={fig:'cube',task:'sec',lines:[],nl:2,p:{},mode:'ang',ang:{al:30,ph:45,h:2,s:0},pts:[],show:'all',az:45,el:ISO_EL,zoom:1};
+let body,plane,sec,piece,lines;
 
 /* ---------- сечение и отсечение ---------- */
 function makePlane(){
@@ -498,25 +515,92 @@ for(const [id,k] of sliders){
   $('#'+id+'N').addEventListener('input',e=>{const x=parseFloat(e.target.value);if(!isFinite(x))return;S.ang[k]=x;$('#'+id).value=x;update()});
 }
 function edgeList(){return body.E.filter(e=>body.labels[e.a]&&body.labels[e.b]&&e.faces.length===2).map(e=>({e:[e.a,e.b],name:body.labels[e.a]+body.labels[e.b]}))}
-let ptsShow=[];
+let ptsShow=[],linesShow=[];
+// строка выбора точки: вершина или точка на ребре с ползунком положения
+function ptRow(box,get,set){
+  const E=edgeList(),row=document.createElement('div');row.className='pt';
+  row.innerHTML=`<b></b><select>
+    <optgroup label="Вершина">${body.labels.map((l,j)=>`<option value="v${j}">${l}</option>`).join('')}</optgroup>
+    <optgroup label="Точка на ребре">${E.map(x=>`<option value="e${x.e[0]},${x.e[1]}">${x.name}</option>`).join('')}</optgroup></select>
+    <output></output><input type="range" min="0" max="1" step="0.01">`;
+  const sel=row.querySelector('select'),rng=row.querySelector('input'),out=row.querySelector('output');
+  const show=()=>{const p=get();sel.value=p.v!==undefined?'v'+p.v:'e'+p.e.join(',');rng.disabled=p.v!==undefined;rng.value=p.t??.5;
+    out.textContent=p.v!==undefined?'':`${body.labels[p.e[0]]}X = ${fmt(p.t*len(sub(body.V[p.e[1]],body.V[p.e[0]])))}`};
+  sel.onchange=()=>{const v=sel.value;set(v[0]==='v'?{v:+v.slice(1)}:{e:v.slice(1).split(',').map(Number),t:+rng.value||.5});show();update()};
+  rng.oninput=()=>{set({...get(),t:+rng.value});show();update()};
+  show();box.appendChild(row);return{row,show};
+}
 function buildPts(){
   const box=$('#ptsBox');box.innerHTML='';ptsShow=[];
-  if(body.curved){box.innerHTML='';return}
-  const E=edgeList();
-  S.pts.forEach((sp,i)=>{
-    const row=document.createElement('div');row.className='pt';
-    row.innerHTML=`<b>${i+1}</b><select>
-      <optgroup label="Вершина">${body.labels.map((l,j)=>`<option value="v${j}">${l}</option>`).join('')}</optgroup>
-      <optgroup label="Точка на ребре">${E.map(x=>`<option value="e${x.e[0]},${x.e[1]}">${x.name}</option>`).join('')}</optgroup></select>
-      <output></output><input type="range" min="0" max="1" step="0.01">`;
-    const sel=row.querySelector('select'),rng=row.querySelector('input'),out=row.querySelector('output');
-    const show=()=>{const p=S.pts[i];sel.value=p.v!==undefined?'v'+p.v:'e'+p.e.join(',');rng.disabled=p.v!==undefined;rng.value=p.t??.5;
-      out.textContent=p.v!==undefined?'':`${body.labels[p.e[0]]}X = ${fmt(p.t*len(sub(body.V[p.e[1]],body.V[p.e[0]])))}`};
-    sel.onchange=()=>{const v=sel.value;S.pts[i]=v[0]==='v'?{v:+v.slice(1)}:{e:v.slice(1).split(',').map(Number),t:+rng.value||.5};show();update()};
-    rng.oninput=()=>{S.pts[i].t=+rng.value;show();update()};
-    show();ptsShow.push(show);box.appendChild(row);
+  if(body.curved)return;
+  S.pts.forEach((_,i)=>{const r=ptRow(box,()=>S.pts[i],sp=>{S.pts[i]=sp});r.row.firstChild.textContent=i+1;ptsShow.push(r.show)});
+}
+
+/* ---------- прямые ---------- */
+const LCOL=['#2563eb','#16a34a','#9333ea','#db2777'];
+const okLine=c=>len(sub(ptPos(c[0]),ptPos(c[1])))>1e-6*body.size;
+// взаимное положение прямых AB и CD; X, Y — ближайшие точки (общий перпендикуляр), t и s — их места на прямых
+function relation(A,B,C,D){
+  const u=sub(B,A),v=sub(D,C),w=sub(C,A),n=cross(u,v),lu=len(u),lv=len(v),eps=1e-7*body.size;
+  const cos=Math.min(1,Math.abs(dot(u,v))/(lu*lv));
+  if(len(n)<1e-9*lu*lv){const d=len(cross(w,u))/lu;return d<eps?{kind:'same'}:{kind:'par',d,cos:1}}
+  const nn=dot(n,n),t=dot(cross(w,v),n)/nn,s=dot(cross(w,u),n)/nn,X=add(A,mul(u,t)),Y=add(C,mul(v,s)),d=Math.abs(dot(w,n))/Math.sqrt(nn);
+  return d<eps?{kind:'int',X,t,s,cos}:{kind:'skew',X,Y,t,s,d,cos};
+}
+// следующая прямая по умолчанию: сначала самая длинная диагональ, потом скрещивающиеся с уже выбранными диагонали граней
+function nextLine(){
+  const nv=body.labels.length,have=S.lines.map(l=>l.map(ptPos));
+  const isEdge=(i,j)=>body.E.some(e=>e.a===i&&e.b===j);
+  let best=null,bs=-Infinity;
+  for(let i=0;i<nv;i++)for(let j=i+1;j<nv;j++){
+    const A=body.V[i],B=body.V[j];
+    if(have.some(([p,q])=>relation(p,q,A,B).kind==='same'))continue;
+    const sc=have.length?(have.every(([p,q])=>relation(p,q,A,B).kind==='skew')?4:0)+(isEdge(i,j)?0:2)+(body.F.some(f=>f.v.includes(i)&&f.v.includes(j))?1:0):len(sub(B,A));
+    if(sc>bs+1e-9){bs=sc;best=[{v:i},{v:j}]}
+  }
+  return best;
+}
+function buildLines(){
+  const box=$('#linesList');box.innerHTML='';linesShow=[];
+  if(body.curved)return;
+  S.lines.forEach((l,i)=>{
+    box.insertAdjacentHTML('beforeend',`<div class="lhead"><i style="background:${LCOL[i]}"></i>Прямая <span></span></div>`);
+    l.forEach((_,k)=>linesShow.push(ptRow(box,()=>S.lines[i][k],sp=>{const c=S.lines[i].slice();c[k]=sp;if(okLine(c))S.lines[i]=c}).show));
   });
 }
+function setCount(n){
+  S.nl=n;S.lines=S.lines.slice(0,n);
+  while(S.lines.length<n){const l=nextLine();if(!l)break;S.lines.push(l)}
+  for(const b of $('#lcount').children)b.classList.toggle('on',+b.dataset.v===n);
+  buildLines();update();
+}
+$('#lcount').onclick=e=>{const b=e.target.closest('button');if(b)setCount(+b.dataset.v)};
+// имена: вершины — своими буквами, точки на рёбрах — K, L, M…, точки пересечения прямых — O, O₁, O₂…
+function analyzeLines(){
+  const eps=1e-6*body.size,named=[];let k=0,o=0;
+  const vName=p=>{const i=body.V.findIndex(q=>len(sub(q,p))<eps);return i>=0&&body.labels[i]?body.labels[i]:null};
+  const nm=sp=>{const p=ptPos(sp),v=vName(p);if(v)return v;const f=named.find(q=>len(sub(q.p,p))<eps);if(f)return f.n;const n=SECL[k++]||'?';named.push({p,n});return n};
+  const L=S.lines.map((l,i)=>{const A=ptPos(l[0]),B=ptPos(l[1]),ends=l.map(nm);return{i,A,B,u:sub(B,A),ends,name:ends.join(''),col:LCOL[i],spec:l}});
+  const pairs=[];
+  for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){
+    const r=Object.assign({i,j},relation(L[i].A,L[i].B,L[j].A,L[j].B));
+    if(r.kind==='int'){r.name=vName(r.X)||named.find(q=>len(sub(q.p,r.X))<eps)?.n;if(!r.name){r.name='O'+(o?'₀₁₂₃₄₅₆₇₈₉'[o]:'');o++;named.push({p:r.X,n:r.name})}}
+    pairs.push(r);
+  }
+  return{L,pairs};
+}
+function paintLineHeads(){
+  const heads=$('#linesList').querySelectorAll('.lhead span'),tags=$('#linesList').querySelectorAll('.pt b');
+  lines.L.forEach((l,i)=>{if(heads[i])heads[i].textContent=l.name;l.ends.forEach((n,k)=>{const b=tags[i*2+k];if(b){b.textContent=n;b.style.color=l.col}})});
+}
+function paintTask(){
+  for(const b of $('#task').children)b.classList.toggle('on',b.dataset.v===S.task);
+  $('#secBox').hidden=S.task!=='sec';$('#linesBox').hidden=S.task!=='lines';
+  $('#drPlane').disabled=S.task!=='sec';
+  $('#infoTitle').textContent=S.task==='sec'?'Сечение в натуральную величину':'Прямые';$('#shape').style.display=S.task==='sec'?'':'none';
+  for(const b of $('#lcount').children)b.classList.toggle('on',+b.dataset.v===S.nl);
+}
+$('#task').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;S.task=b.dataset.v;paintTask();update()};
 function setMode(m){
   if(m==='ang'&&S.mode==='pts'&&plane&&!plane.bad){ // перенести текущую плоскость в углы
     const n=plane.n,al=deg(Math.acos(Math.min(1,Math.abs(n[2]))));
@@ -541,9 +625,15 @@ function rebuildBody(reset){
   else{S.ang.h=Math.min(S.ang.h,body.H);if(S.pts.length&&S.pts.some(p=>(p.v??Math.max(...p.e))>=body.V.length))S.pts=body.defPts.map(x=>({...x}))}
   $('#pmode').children[1].disabled=body.curved;
   if(body.curved&&S.mode==='pts')S.mode='ang';
-  buildPts();setMode(S.mode);
+  // прямые: на новой фигуре — заново по умолчанию; тела вращения — без прямых, только сечение
+  if(reset||S.lines.some(l=>l.some(p=>(p.v??Math.max(...p.e))>=body.V.length)))S.lines=[];
+  if(!body.curved)while(S.lines.length<S.nl){const l=nextLine();if(!l)break;S.lines.push(l)}
+  $('#task').children[1].disabled=body.curved;
+  if(body.curved)S.task='sec';
+  paintTask();buildLines();buildPts();setMode(S.mode);
 }
 function update(){
+  if(S.task==='lines'){plane={bad:true};sec={pts:[],s:[]};piece=null;lines=analyzeLines();paintLineHeads();render();renderInfo();return}
   plane=makePlane();
   sec=plane.bad?{pts:[],s:[]}:section(body,plane);
   piece=null;
@@ -605,6 +695,35 @@ function render(){
   const path=segs=>chains(segs).map(l=>'M'+l.map(i=>pt(P(M.V[i]))).join('L')).join('');
   if($('#oHidden').checked&&hid.length)h+=`<path d="${path(hid)}" fill="none" stroke="#1d2430" stroke-width="1.1" stroke-dasharray="6 4" opacity=".55"/>`;
   h+=`<path d="${path(vis)}" fill="none" stroke="#1d2430" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`;
+  // прямые: по видимой грани — сплошная, внутри фигуры и за ней — штрих, снаружи — тонкое продолжение (до общего перпендикуляра)
+  if(S.task==='lines'){
+    for(const l of lines.L){
+      const ext=body.radius*0.3/len(l.u);let t0=-ext,t1=1+ext;
+      for(const q of lines.pairs)if(q.kind==='skew'&&(q.i===l.i||q.j===l.i)){const t=q.i===l.i?q.t:q.s;t0=Math.max(-4,Math.min(t0,t-ext/2));t1=Math.min(5,Math.max(t1,t+ext/2))}
+      const at=t=>P(add(l.A,mul(l.u,t))),seen=onFace(body,l.A,l.B).some(f=>dot(f.n,w)>1e-9);
+      h+=`<path d="M${pt(at(t0))}L${pt(at(0))}M${pt(at(1))}L${pt(at(t1))}" fill="none" stroke="${l.col}" stroke-width="1.3" opacity=".7"/>`;
+      h+=`<path d="M${pt(at(0))}L${pt(at(1))}" fill="none" stroke="${l.col}" stroke-width="${seen?2.8:2.2}"${seen?'':' stroke-dasharray="7 4"'}/>`;
+    }
+    if($('#oDims').checked)for(const q of lines.pairs)if(q.kind==='skew'){
+      const a=P(q.X),b=P(q.Y);
+      h+=`<path d="M${pt(a)}L${pt(b)}" stroke="#6b7280" stroke-width="1.3" stroke-dasharray="3 3"/><circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="2.5" fill="#6b7280"/><circle cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" r="2.5" fill="#6b7280"/>`;
+      h+=`<text class="dim" style="fill:#4b5563" x="${((a[0]+b[0])/2+8).toFixed(1)}" y="${((a[1]+b[1])/2+4).toFixed(1)}">d = ${fmt(q.d)}</text>`;
+    }
+    if($('#oAngles').checked)for(const q of lines.pairs)if(q.kind==='int'){
+      // дуга острого угла в плоскости двух прямых, лучи — к дальним концам отрезков
+      const X=q.X,dir=l=>{const a=sub(l.A,X),b=sub(l.B,X);return norm(len(a)>len(b)?a:b)};
+      const di=dir(lines.L[q.i]);let dj=dir(lines.L[q.j]);if(dot(di,dj)<0)dj=mul(dj,-1);
+      const c=Math.min(1,dot(di,dj)),phi=Math.acos(c),e=norm(sub(dj,mul(di,c))),r=body.radius*0.16;
+      const mark=Math.abs(deg(phi)-90)<1e-3?[mul(di,r*.6),add(mul(di,r*.6),mul(e,r*.6)),mul(e,r*.6)]:idx(25).map(k=>add(mul(di,Math.cos(phi*k/24)*r),mul(e,Math.sin(phi*k/24)*r)));
+      const tp=P(add(X,mul(norm(add(di,dj)),r*2)));
+      h+=`<path d="M${mark.map(m=>pt(P(add(X,m)))).join('L')}" fill="none" stroke="#7c2d12" stroke-width="1.3"/><text class="ang" x="${tp[0].toFixed(1)}" y="${(tp[1]+4).toFixed(1)}" text-anchor="middle">${fmt(deg(phi),1)}°</text>`;
+    }
+    for(const q of lines.pairs)if(q.kind==='int'){const a=P(q.X);h+=`<circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="3.5" fill="#1d2430" stroke="#fff" stroke-width="1.2"/>`}
+    if($('#oDims').checked)for(const l of lines.L){
+      const a=P(l.A),b=P(l.B),dx=b[0]-a[0],dy=b[1]-a[1],dl=Math.hypot(dx,dy)||1;let nx=dy/dl,ny=-dx/dl;if(ny>0){nx=-nx;ny=-ny}
+      h+=`<text class="dim" style="fill:${l.col}" x="${((a[0]+b[0])/2+nx*12).toFixed(1)}" y="${((a[1]+b[1])/2+ny*12+4).toFixed(1)}" text-anchor="middle">${fmt(len(l.u))}</text>`;
+    }
+  }
   // контур сечения: видимые участки сплошные, невидимые — штрих
   const n=sec.pts.length;
   if(n){
@@ -623,6 +742,11 @@ function render(){
   if($('#oLabels').checked){
     body.labels.forEach((t,i)=>{if(!piece||piece.keep[i]||sec.pts.some(q=>q.src.v===i))lab(P(body.V[i]),t,'#1d2430')});
     if(n&&n<=16)sec.pts.forEach((q,i)=>{if(q.src.v===undefined||!body.labels[q.src.v])lab(secP[i],names[i],'#d9480f')});
+    if(S.task==='lines'){
+      const done=new Set(body.labels);
+      for(const l of lines.L)[l.A,l.B].forEach((p,k)=>{if(!done.has(l.ends[k])){done.add(l.ends[k]);lab(P(p),l.ends[k],l.col)}});
+      for(const q of lines.pairs)if(q.kind==='int'&&!done.has(q.name)){done.add(q.name);lab(P(q.X),q.name,'#1d2430')}
+    }
   }
   // ручки: вершины фигуры (белые), точки пересечения (оранжевые), опорные точки плоскости (синие)
   proj=P;
@@ -635,6 +759,8 @@ function render(){
     body.V.forEach((p,i)=>{if(!piece||piece.keep[i])h+=hd(P(p),'hv','v'+i,4.5)});
     sec.pts.forEach((q,i)=>{if(q.src.v===undefined)h+=hd(secP[i],'hs','s'+i,5)});
     if(S.mode==='pts'&&plane.P)plane.P.forEach((p,i)=>{h+=hd(P(p),'hp','p'+i,6)});
+    if(S.task==='lines')lines.L.forEach((l,i)=>[l.A,l.B].forEach((p,k)=>{const a=P(p);
+      h+=`<circle class="hit" data-h="l${i}_${k}" cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="12"/><circle class="hl" style="fill:${l.col}" cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="5.5"/>`}));
   }
   if($('#oDims').checked&&n>=3&&n<=16){
     const sc2=centroid(secP.map(p=>[p[0],p[1],0]));
@@ -702,7 +828,81 @@ function principal(q){
   const e1=ext(d1),e2=ext(d2);
   return e1[1]-e1[0]>=e2[1]-e2[0]?{d1,d2,e1,e2}:{d1:d2,d2:d1,e1:e2,e2:e1};
 }
+// точное значение вида k·√m (k — дробь с небольшим знаменателем); unit — буква ребра у фигур с одним размером
+function nice(v,unit){
+  if(!(v>0))return null;const x=v/(unit?S.p[unit]:1),r=x*x;
+  for(let q=1;q<=144;q++){const p=Math.round(r*q);if(!p||Math.abs(p/q-r)>1e-9*Math.max(1,r))continue;
+    let N=p*q,m=N,k=1;if(N>1e7)return null;
+    for(let f=2;f*f<=m;f++)while(m%(f*f)===0){m/=f*f;k*=f}
+    const g=(a,b)=>b?g(b,a%b):a,c=g(k,q),num=k/c,den=q/c;
+    if(den>36||m>999)return null;
+    let t=(num===1&&(m>1||unit)?'':num)+(unit||'')+(m>1?'√'+m:'');
+    return den>1?t+'/'+den:t;
+  }
+  return null;
+}
+const unitOf=()=>{const ks=FIG[S.fig].params.filter(q=>!q.get&&!q.int);return ks.length===1?ks[0].k:''};
+// число с точной записью: «a√3 ≈ 6,93»
+function val(v,unit){const n=nice(v,unit),f=fmt(v);if(!n||n===f)return f;return n+(Math.abs(Math.round(v*100)/100-v)<1e-9?' = ':' ≈ ')+f}
+function angVal(phi,fn,x){if(Math.abs(phi-Math.round(phi))<1e-6)return Math.round(phi)+'°';const n=nice(x,'');return(n?`${fn}(${n}) ≈ `:'')+fmt(phi,2)+'°'}
+// что за отрезок и по какому правилу считается его длина
+function lineKind(l){
+  const[s1,s2]=l.spec,eps=1e-6*body.size,dz=Math.abs(l.u[2]),p=Math.hypot(l.u[0],l.u[1]);
+  if(s1.v!==undefined&&s2.v!==undefined){
+    const a=Math.min(s1.v,s2.v),b=Math.max(s1.v,s2.v);
+    if(body.E.some(e=>e.a===a&&e.b===b))return{t:'ребро',rule:'Ребро фигуры — длина задана размерами фигуры или следует из них.'};
+    const f=body.F.find(f=>f.v.includes(a)&&f.v.includes(b));
+    if(f){const V=f.v.map(i=>body.V[i]),rect=V.length===4&&V.every((q,i)=>Math.abs(dot(sub(V[(i+1)%4],q),sub(V[(i+3)%4],q)))<eps*body.size);
+      if(rect){const m=len(sub(V[1],V[0])),n=len(sub(V[2],V[1]));return{t:'диагональ грани',rule:`Диагональ прямоугольника (теорема Пифагора): d² = m² + n² = ${fmt(m)}² + ${fmt(n)}²`}}
+      return{t:'диагональ грани',rule:generic()}}
+    if(S.fig==='cube'||S.fig==='box')return{t:'диагональ параллелепипеда',rule:`Диагональ прямоугольного параллелепипеда: d² = a² + b² + c² = ${l.u.map(x=>fmt(Math.abs(x))+'²').join(' + ')}`};
+    return{t:'диагональ',rule:generic()};
+  }
+  return{t:'',rule:generic()};
+  function generic(){
+    if(p<eps)return`Отрезок перпендикулярен основанию: длина равна разности высот концов, d = Δh = ${fmt(dz)}`;
+    if(dz<eps)return`Отрезок параллелен основанию: d² = Δx² + Δy² = ${fmt(Math.abs(l.u[0]))}² + ${fmt(Math.abs(l.u[1]))}²`;
+    return`Прямоугольный треугольник (теорема Пифагора): катеты — проекция на основание p = ${fmt(p)} и разность высот Δh = ${fmt(dz)}; d² = p² + Δh²`;
+  }
+}
+function renderLinesInfo(){
+  const F=$('#facts'),u=unitOf(),{L,pairs}=lines,eps=1e-6*body.size;
+  const fx=(k,v,rule)=>`<div class="fx"><span>${k}</span><b>${v}</b></div>`+(rule?`<p class="rule">${rule}</p>`:'');
+  let h='';
+  for(const l of L){
+    const kd=lineKind(l),dz=Math.abs(l.u[2]),p=Math.hypot(l.u[0],l.u[1]),psi=deg(Math.atan2(dz,p));
+    h+=`<div class="lt"><i class="chip" style="background:${l.col}"></i>${l.name}${kd.t?' — '+kd.t:''}</div>`;
+    h+=fx('Длина '+l.name,val(len(l.u),u),kd.rule);
+    h+=fx('Угол с основанием',angVal(psi,'arctg',dz/p),dz<eps?'Прямая параллельна основанию.':p<eps?'Прямая перпендикулярна основанию.':'Угол прямой с плоскостью — угол между прямой и её проекцией на эту плоскость: tg ψ = Δh / p.');
+    l.spec.forEach((sp,k)=>{if(sp.v!==undefined)return;const[a,b]=sp.e,A=body.labels[a],B=body.labels[b],e=len(sub(body.V[b],body.V[a])),n=l.ends[k];
+      h+=fx(`${n} ∈ ${A}${B}`,Math.abs(sp.t-.5)<1e-9?'середина':`${A}${n} = ${fmt(sp.t*e)}, ${n}${B} = ${fmt((1-sp.t)*e)}`)});
+  }
+  const PAR='u, v — направляющие векторы прямых';
+  for(const q of pairs){
+    const a=L[q.i],b=L[q.j],phi=deg(Math.acos(q.cos??1)),perp=Math.abs(phi-90)<1e-6;
+    h+=`<div class="lt"><i class="chip" style="background:${a.col}"></i><i class="chip" style="background:${b.col}"></i>${a.name} и ${b.name}</div>`;
+    if(q.kind==='same'){h+=fx('Взаимное положение','совпадают');continue}
+    if(q.kind==='par'){
+      h+=fx('Взаимное положение','параллельны','Параллельные прямые лежат в одной плоскости и не пересекаются.');
+      h+=fx('Расстояние',val(q.d,u),'Расстояние между параллельными прямыми — длина перпендикуляра, опущенного из точки одной прямой на другую.');
+      continue;
+    }
+    if(q.kind==='int'){
+      h+=fx('Взаимное положение',perp?'пересекаются, перпендикулярны':'пересекаются','Пересекающиеся прямые лежат в одной плоскости и имеют одну общую точку.');
+      const seg=(l,t)=>t>1e-9&&t<1-1e-9?`${l.ends[0]}${q.name} = ${fmt(t*len(l.u))}, ${q.name}${l.ends[1]} = ${fmt((1-t)*len(l.u))}`:'';
+      const parts=[seg(a,q.t),seg(b,q.s)].filter(Boolean).join('; ');
+      h+=fx('Точка пересечения',q.name,parts);
+      h+=fx('Угол между прямыми',angVal(phi,'arccos',q.cos),`Угол между пересекающимися прямыми — меньший из углов при их пересечении: cos φ = |u·v| / (|u|·|v|), ${PAR}.`);
+    }else{
+      h+=fx('Взаимное положение',perp?'скрещиваются, перпендикулярны':'скрещиваются','Признак скрещивающихся прямых: одна прямая лежит в плоскости, а другая пересекает эту плоскость в точке, не лежащей на первой прямой.');
+      h+=fx('Угол между прямыми',angVal(phi,'arccos',q.cos),`Угол между скрещивающимися прямыми — угол между пересекающимися прямыми, соответственно им параллельными: cos φ = |u·v| / (|u|·|v|), ${PAR}.`);
+      h+=fx('Расстояние',val(q.d,u),`Расстояние между скрещивающимися прямыми — длина их общего перпендикуляра (на чертеже серый штрих): d = |(w, u, v)| / |u × v|, w — вектор между точками прямых, ${PAR}.`);
+    }
+  }
+  F.innerHTML=h;
+}
 function renderInfo(){
+  if(S.task==='lines'){renderLinesInfo();return}
   const sh=$('#shape'),F=$('#facts');
   const W=sh.clientWidth||300,H=sh.clientHeight||250;sh.setAttribute('viewBox',`0 0 ${W} ${H}`);
   if(plane.bad){sh.innerHTML='';F.innerHTML='<p class="warn">Три точки лежат на одной прямой — плоскость не определена.</p>';return}
@@ -789,6 +989,15 @@ const okPts=pts=>{const P=pts.map(ptPos),eps=1e-6*body.size*body.size;return len
 // делает точку handle-ключа опорной точкой плоскости; возвращает её номер или -1
 function grabHandle(key){
   const spec=key[0]==='v'?{v:+key.slice(1)}:key[0]==='s'?specOf(sec.pts[+key.slice(1)].src):key[0]==='m'?{e:[...body.edges[+key.slice(1)].e],t:.5}:null;
+  if(S.task==='lines'){
+    // свой конец — тянуть; вершина или середина ребра — сюда переезжает ближайший на экране конец прямой
+    if(key[0]==='l'){const[li,lk]=key.slice(1).split('_').map(Number);return{li,lk}}
+    const sp=proj(ptPos(spec));let best=null;
+    S.lines.forEach((l,li)=>l.forEach((x,lk)=>{const c=l.slice();c[lk]=spec;if(!okLine(c))return;
+      const q=proj(ptPos(x)),d=Math.hypot(q[0]-sp[0],q[1]-sp[1]);if(!best||d<best.d)best={d,li,lk,c}}));
+    if(!best)return -1;
+    S.lines[best.li]=best.c;linesShow.forEach(f=>f());update();return{li:best.li,lk:best.lk};
+  }
   if(S.mode!=='pts'){
     // текущая плоскость переводится в три точки сечения (треугольник наибольшей площади)
     const sp=sec.pts.map(q=>specOf(q.src));let best=null,bA=0;
@@ -813,13 +1022,16 @@ function dragHandle(mx,my){
   if(!best)return;
   if(Math.abs(best.t-.5)*best.L<8)best.t=.5; // привязка к середине ребра
   const spec=best.t*best.L<10?{v:best.e[0]}:(1-best.t)*best.L<10?{v:best.e[1]}:{e:[...best.e],t:Math.round(best.t*100)/100};
+  if(S.task==='lines'){const{li,lk}=hdrag.i,c=S.lines[li].slice();c[lk]=spec;
+    if(JSON.stringify(spec)===JSON.stringify(S.lines[li][lk])||!okLine(c))return;
+    S.lines[li]=c;linesShow.forEach(f=>f());update();return}
   const c=S.pts.slice();c[hdrag.i]=spec;
   if(JSON.stringify(c[hdrag.i])===JSON.stringify(S.pts[hdrag.i])||!okPts(c))return;
   S.pts=c;ptsShow.forEach(f=>f());update();
 }
 svg.addEventListener('pointerdown',e=>{
   const key=e.target.dataset&&e.target.dataset.h;
-  if(key&&!body.curved){const i=grabHandle(key);if(i>=0){hdrag={i};svg.setPointerCapture(e.pointerId);svg.classList.add('hdrag')}return}
+  if(key&&!body.curved){const i=grabHandle(key);if(i!==-1){hdrag={i};svg.setPointerCapture(e.pointerId);svg.classList.add('hdrag')}return}
   drag={x:e.clientX,y:e.clientY};svg.setPointerCapture(e.pointerId);svg.classList.add('drag')});
 svg.addEventListener('pointermove',e=>{if(hdrag){const r=svg.getBoundingClientRect();dragHandle(e.clientX-r.left,e.clientY-r.top);return}if(!drag)return;
   // вращение без упоров: фигура переворачивается через верх и низ; вверх ногами горизонталь работает зеркально, чтобы фигура шла за мышью
