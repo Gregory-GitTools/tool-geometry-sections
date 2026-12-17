@@ -47,12 +47,13 @@ input[type=number]{width:86px;text-align:right}
 .pt output{font-size:12.5px;color:var(--muted);text-align:right;white-space:nowrap}
 .pt input:disabled{opacity:.35}
 /* панели слева сворачиваются по заголовку */
-.pnl{border-top:1px solid var(--soft);margin-top:8px}
-.pnl>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 0 6px;font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600;cursor:pointer;user-select:none}
+.pnl{margin-top:10px}
+.pnl>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 8px 9px 10px;margin-bottom:6px;border-radius:8px;background:#eceff3;font-size:12px;white-space:nowrap;text-transform:uppercase;letter-spacing:.02em;color:var(--ink);font-weight:700;cursor:pointer;user-select:none}
+.pnl>summary>span{min-width:0;overflow:hidden}
 .pnl>summary::-webkit-details-marker{display:none}
 .pnl>summary::after{content:'';flex:none;width:7px;height:7px;margin:0 5px 3px 0;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s}
 .pnl:not([open])>summary::after{transform:rotate(-45deg);margin:0 7px 0 0}
-.pnl>summary:hover{color:var(--ink)}
+.pnl>summary:hover{color:var(--plane)}
 .lhead{display:flex;align-items:center;gap:8px;margin:16px 0 0;font-weight:600}
 .lhead i,#facts .chip{display:inline-block;width:16px;height:4px;border-radius:2px;flex:none}
 .tbtn:disabled{opacity:.35;cursor:default}
@@ -587,7 +588,7 @@ const SET_ITEMS=[{icon:'<svg viewBox="-24 -24 48 48"><rect x="-10" y="-18" width
     else toast('Меню браузера ⋮ → «Установить приложение» или «Добавить на главный экран»')}}];
 makeDrum($('#drSet'),SET_ITEMS,i=>{SET_ITEMS[i].act();return true},()=>0);
 function setFigure(k){
-  S.fig=k;$('#figBtn').innerHTML=figIcon(k);$('#figName').textContent=FIG[k].name;$('#figBtn').setAttribute('aria-label','Фигура: '+FIG[k].name);S.p={};for(const q of FIG[k].params)if(!q.get)S.p[q.k]=q.v;
+  S.fig=k;$('#figBtn').innerHTML=figIcon(k);$('#figName').textContent=FIG[k].name;fitHeads();$('#figBtn').setAttribute('aria-label','Фигура: '+FIG[k].name);S.p={};for(const q of FIG[k].params)if(!q.get)S.p[q.k]=q.v;
   buildParams();rebuildBody(true);
 }
 // новое значение размера (из панели или с чертежа); false — недопустимое
@@ -715,7 +716,7 @@ function paintTask(){
   for(const[box,btn,k]of[['#secBox','#drSec','sec'],['#linesBox','#drLines','lines'],['#dihBox','#drDih','dih']]){$(box).hidden=t!==k;$(btn).hidden=t!==k}
   $('#drMode').innerHTML=m.icon;$('#drMode').setAttribute('aria-label','Режим: '+m.name);
   $('#taskTitle').textContent={sec:'Секущая плоскость',lines:'Прямые',dih:'Двугранный угол'}[t];
-  $('#infoTitle').textContent=t==='sec'?'Сечение в натуральную величину':'Вычисления';$('#shape').style.display=t==='sec'?'':'none';
+  $('#infoTitle').textContent=t==='sec'?'Сечение в натуральную величину':'Вычисления';$('#shape').style.display=t==='sec'?'':'none';fitHeads();
   for(const b of $('#lcount').children)b.classList.toggle('on',+b.dataset.v===S.nl);
 }
 function setMode(m){
@@ -1569,7 +1570,8 @@ $('#gridStep').oninput=e=>{const v=parseFloat(e.target.value.replace(',','.'));i
   document.addEventListener('pointerdown',hide);
 }
 $('#infoBox').addEventListener('toggle',()=>{if($('#infoBox').open)renderInfo()});
-new ResizeObserver(()=>{render();renderInfo()}).observe(document.body);
+function fitHeads(){for(const e of document.querySelectorAll('.pnl>summary>span')){let f=12;e.style.fontSize='';while(e.scrollWidth>e.clientWidth&&f>9){f-=.5;e.style.fontSize=f+'px'}}}
+new ResizeObserver(()=>{render();renderInfo();fitHeads()}).observe(document.body);
 $('#fold').onclick=()=>{const f=document.querySelector('.app').classList.toggle('fold');$('#fold').setAttribute('aria-label',f?'Показать панель':'Скрыть панель');render()};
 
 setFigure(S.fig);
