@@ -67,7 +67,7 @@ input[type=number]{width:86px;text-align:right}
 #view.hdrag,#view.hdrag .hit{cursor:grabbing}
 /* стрелки поворота по краям чертежа: подпись — грань, которая встанет к зрителю */
 /* круг видов: крест делит на 4 сектора — грань, которая повернётся к зрителю; в середине «Спереди» */
-#vnav{position:absolute;z-index:5;top:8px;right:76px;width:134px;height:134px;pointer-events:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.18))}
+#vnav{position:absolute;z-index:5;top:14px;right:80px;width:90px;height:90px;pointer-events:none;user-select:none;-webkit-user-select:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.18))}
 #vnav g{pointer-events:auto;cursor:pointer}
 #vnav path{fill:var(--f);stroke:#fff;stroke-width:1.6;stroke-linejoin:round}
 #vnav .ball{fill:#fff;stroke:#aab3c0;stroke-width:1}
@@ -151,7 +151,8 @@ input[type=number]{width:86px;text-align:right}
   <h1>Сечения фигур</h1>
   <details class="pnl" open><summary><span>Фигура · <span id="figName"></span></span></summary>
   <div id="params"></div>
-  <div class="row"><label for="gridSide">Сетка</label><select id="gridSide" style="width:auto"><option value="">Нет</option><option value="bottom">Снизу</option><option value="top">Сверху</option><option value="front">Спереди</option><option value="back">Сзади</option><option value="right">Справа</option><option value="left">Слева</option></select><input type="number" id="gridStep" aria-label="Шаг сетки" min="0.1" step="0.1" value="1" disabled></div>
+  <div class="row"><label for="gridSide">Сетка</label><select id="gridSide" style="width:auto"><option value="">Нет</option><option value="screen">На плоскости</option><option value="bottom">Снизу</option><option value="top">Сверху</option><option value="front">Спереди</option><option value="back">Сзади</option><option value="right">Справа</option><option value="left">Слева</option></select><input type="number" id="gridStep" aria-label="Шаг сетки" min="0.1" step="0.1" value="1" disabled></div>
+  <div class="row"><label for="gridAng">Угол привязки сетки, °</label><input type="number" id="gridAng" min="-90" max="90" step="5" value="0" disabled></div>
   </details>
   <details class="pnl" open><summary><span id="taskTitle">Секущая плоскость</span></summary>
   <div id="secBox">
@@ -361,7 +362,7 @@ const FIG={
 };
 
 /* ---------- состояние ---------- */
-const S={grid:{side:'',step:1},fig:'cube',task:'sec',lines:[],nl:2,dih:null,p:{},mode:'ang',ang:{al:30,ph:45,h:2,s:0},pts:[],show:'all',az:45,el:ISO_EL,roll:0,zoom:1};
+const S={grid:{side:'',step:1,ang:0},fig:'cube',task:'sec',lines:[],nl:2,dih:null,p:{},mode:'ang',ang:{al:30,ph:45,h:2,s:0},pts:[],show:'all',az:45,el:ISO_EL,roll:0,zoom:1};
 let body,plane,sec,piece,lines,dih;
 
 /* ---------- сечение и отсечение ---------- */
@@ -870,14 +871,25 @@ function render(){
   const pt=a=>a[0].toFixed(1)+' '+a[1].toFixed(1);
   const M=piece||body,front=M.F.map(f=>dot(f.n,w)>1e-9);
   let h=`<defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="rgba(217,72,15,.13)"/><line x1="0" y1="0" x2="0" y2="7" stroke="rgba(217,72,15,.55)" stroke-width="1.3"/></pattern></defs>`;
-  // сетка на выбранной стороне габаритного ящика фигуры — очень тонкая, под всем остальным
+  // сетка: на плоскости стороны габаритного ящика (вращается с фигурой) или на плоскости чертежа (неподвижна);
+  // повёрнута на угол привязки, условно бесконечна — к краям чертежа тает
   if(S.grid.side&&S.grid.step>0){
-    const f=CUBE.find(c=>c.k===S.grid.side),lo=[0,1,2].map(i=>Math.min(...body.V.map(v=>v[i]))),hi=[0,1,2].map(i=>Math.max(...body.V.map(v=>v[i])));
-    const ax=f.n.findIndex(Boolean),at=f.n[ax]>0?hi[ax]:lo[ax],[a,b]=[0,1,2].filter(i=>i!==ax),st=S.grid.step;
-    const at3=(x,y)=>{const q=[0,0,0];q[ax]=at;q[a]=x;q[b]=y;return q};let d='';
-    for(const[i,j]of[[a,b],[b,a]])for(let k=0,m=Math.min(300,Math.floor((hi[i]-lo[i])/st+1e-9));k<=m;k++){
-      const t=lo[i]+k*st,p1=i===a?at3(t,lo[j]):at3(lo[j],t),p2=i===a?at3(t,hi[j]):at3(hi[j],t);d+=`M${pt(P(p1))}L${pt(P(p2))}`}
-    h+=`<path d="${d}" fill="none" stroke="#7d8796" stroke-width=".45" opacity=".75"/>`;
+    const Rf=Math.max(W,H)*.75,gc=P(C),ga=S.grid.ang*RAD,ca=Math.cos(ga),sa=Math.sin(ga);let d='',o,e1,e2,L,st;
+    if(S.grid.side==='screen'){st=S.grid.step*sc;L=Rf;o=gc;e1=[ca,-sa];e2=[sa,ca]}
+    else{
+      const f=CUBE.find(c=>c.k===S.grid.side),lo=[0,1,2].map(i=>Math.min(...body.V.map(v=>v[i]))),hi=[0,1,2].map(i=>Math.max(...body.V.map(v=>v[i])));
+      const ax=f.n.findIndex(Boolean),[a,b]=[0,1,2].filter(i=>i!==ax),q=[0,0,0],A=[0,0,0],B=[0,0,0];
+      q[ax]=f.n[ax]>0?hi[ax]:lo[ax];q[a]=lo[a];q[b]=lo[b];A[a]=ca;A[b]=sa;B[a]=-sa;B[b]=ca;
+      // начало — угол стороны ящика; в экранных координатах на единицу длины
+      o=P(q);const pa=P(add(q,A)),pb=P(add(q,B));e1=[pa[0]-o[0],pa[1]-o[1]];e2=[pb[0]-o[0],pb[1]-o[1]];st=S.grid.step;
+      L=Rf/sc/Math.max(Math.abs(dot(f.n,w)),.15);
+    }
+    const K=Math.min(300,Math.ceil(L/st));
+    const at=(x,y)=>[o[0]+e1[0]*x+e2[0]*y,o[1]+e1[1]*x+e2[1]*y];
+    for(let k=-K;k<=K;k++){const t=k*st;d+=`M${pt(at(t,-K*st))}L${pt(at(t,K*st))}M${pt(at(-K*st,t))}L${pt(at(K*st,t))}`}
+    h+=`<defs><radialGradient id="gFadeG" gradientUnits="userSpaceOnUse" cx="${gc[0].toFixed(1)}" cy="${gc[1].toFixed(1)}" r="${Rf.toFixed(1)}"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>`+
+      `<mask id="gFade"><rect x="0" y="0" width="${W}" height="${H}" fill="url(#gFadeG)"/></mask></defs>`+
+      `<path d="${d}" fill="none" stroke="#7d8796" stroke-width=".45" opacity=".75" mask="url(#gFade)"/>`;
   }
   // плоскость
   if($('#oPlane').checked&&!plane.bad){
@@ -1489,7 +1501,8 @@ $('#facts').addEventListener('click',e=>{if(e.target.closest('.how'))$('#howDlg'
 $('#howDlg .x').onclick=()=>$('#howDlg').close();
 $('#howDlg').addEventListener('click',e=>{if(e.target===$('#howDlg'))$('#howDlg').close()});
 $('#iso').onclick=()=>goView(45,ISO_EL,1);
-$('#gridSide').onchange=e=>{S.grid.side=e.target.value;$('#gridStep').disabled=!S.grid.side;render()};
+$('#gridSide').onchange=e=>{S.grid.side=e.target.value;$('#gridStep').disabled=$('#gridAng').disabled=!S.grid.side;render()};
+$('#gridAng').oninput=e=>{const v=parseFloat(e.target.value.replace(',','.'));if(isFinite(v)){S.grid.ang=v;render()}};
 $('#gridStep').oninput=e=>{const v=parseFloat(e.target.value.replace(',','.'));if(v>0){S.grid.step=v;render()}};
 { // подсказка: название кнопки-значка рядом с ней, видна 3 с
   const tip=$('#tip');let cur=null,timer=0;
