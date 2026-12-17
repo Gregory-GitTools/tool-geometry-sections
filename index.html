@@ -157,17 +157,17 @@ input[type=number]{width:86px;text-align:right}
 </style>
 </head>
 <body>
-<div class="app">
-<button id="fold" type="button" aria-label="Скрыть панель"><svg viewBox="0 0 14 14"><path d="M9 2 4 7l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<div class="app fold">
+<button id="fold" type="button" aria-label="Показать панель"><svg viewBox="0 0 14 14"><path d="M9 2 4 7l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <aside>
   <h1>Сечения фигур</h1>
-  <details class="pnl" open><summary><span>Фигура · <span id="figName"></span></span></summary>
+  <details class="pnl"><summary><span>Фигура · <span id="figName"></span></span></summary>
   <div id="params"></div>
   <div class="row"><label for="gridSide">Сетка</label><select id="gridSide" style="width:auto"><option value="">Нет</option><option value="screen">На плоскости</option><option value="bottom">Снизу</option><option value="top">Сверху</option><option value="front">Спереди</option><option value="back">Сзади</option><option value="right">Справа</option><option value="left">Слева</option></select><input type="number" id="gridStep" aria-label="Шаг сетки" min="0.1" step="0.1" value="1" disabled></div>
   <div class="row"><label for="gridOrg">Нулевая точка сетки</label><select id="gridOrg" style="width:auto" disabled></select></div>
   <div class="row"><label for="gridAng">Угол привязки сетки, °</label><input type="number" id="gridAng" min="-90" max="90" step="5" value="0" disabled></div>
   </details>
-  <details class="pnl" open><summary><span id="taskTitle">Секущая плоскость</span></summary>
+  <details class="pnl"><summary><span id="taskTitle">Секущая плоскость</span></summary>
   <div id="secBox">
   <div class="seg" id="pmode">
     <button data-v="ang" class="on">Наклон и высота</button>
@@ -189,7 +189,7 @@ input[type=number]{width:86px;text-align:right}
   </div>
   <div id="dihBox" hidden></div>
   </details>
-  <details class="pnl" open id="infoBox"><summary><span id="infoTitle">Сечение в натуральную величину</span></summary>
+  <details class="pnl" id="infoBox"><summary><span id="infoTitle">Сечение в натуральную величину</span></summary>
   <svg id="shape"></svg>
   <div id="facts"></div>
   </details>
@@ -1572,7 +1572,13 @@ $('#gridStep').oninput=e=>{const v=parseFloat(e.target.value.replace(',','.'));i
 $('#infoBox').addEventListener('toggle',()=>{if($('#infoBox').open)renderInfo()});
 function fitHeads(){for(const e of document.querySelectorAll('.pnl>summary>span')){let f=17;e.style.fontSize='';while(e.scrollWidth>e.clientWidth&&f>12){f-=.5;e.style.fontSize=f+'px'}}}
 new ResizeObserver(()=>{render();renderInfo();fitHeads()}).observe(document.body);
-$('#fold').onclick=()=>{const f=document.querySelector('.app').classList.toggle('fold');$('#fold').setAttribute('aria-label',f?'Показать панель':'Скрыть панель');render()};
+// память положения: левая колонка и панели (по умолчанию всё свёрнуто)
+const app=document.querySelector('.app'),pnls=[...document.querySelectorAll('.pnl')],mem=JSON.parse(localStorage.getItem('sections-ui')||'{}');
+function setFold(f){app.classList.toggle('fold',f);$('#fold').setAttribute('aria-label',f?'Показать панель':'Скрыть панель')}
+function saveUI(){localStorage.setItem('sections-ui',JSON.stringify({fold:app.classList.contains('fold'),open:pnls.map(d=>d.open)}))}
+if('fold' in mem)setFold(mem.fold);if(mem.open)pnls.forEach((d,i)=>d.open=!!mem.open[i]);
+pnls.forEach(d=>d.addEventListener('toggle',saveUI));
+$('#fold').onclick=()=>{setFold(!app.classList.contains('fold'));saveUI();render()};
 
 setFigure(S.fig);
 </script>
