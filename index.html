@@ -72,7 +72,7 @@ input[type=number]{width:86px;text-align:right}
 #vnav path{fill:var(--f);stroke:#fff;stroke-width:1.6;stroke-linejoin:round}
 #vnav .ball{fill:#fff;stroke:#aab3c0;stroke-width:1}
 #vnav .gloss{pointer-events:none;stroke:none}
-#vnav text{font:700 12.5px "Roboto Condensed","Arial Narrow",sans-serif-condensed,system-ui,sans-serif;font-stretch:condensed;fill:var(--ink);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+#vnav text{font:700 17px "Roboto Condensed","Arial Narrow",sans-serif-condensed,system-ui,sans-serif;font-stretch:condensed;fill:var(--ink);text-anchor:middle;dominant-baseline:central;pointer-events:none}
 /* изометрия: в свободном углу над кругом видов, без кнопки — только три луча; в изометрии лучи бледнеют */
 #iso{position:absolute;z-index:6;top:2px;right:70px;width:30px;height:30px;padding:0;display:grid;place-items:center;border:0;background:none;color:var(--ink);cursor:pointer}
 #iso:hover{color:var(--plane)}
@@ -152,6 +152,7 @@ input[type=number]{width:86px;text-align:right}
   <details class="pnl" open><summary><span>Фигура · <span id="figName"></span></span></summary>
   <div id="params"></div>
   <div class="row"><label for="gridSide">Сетка</label><select id="gridSide" style="width:auto"><option value="">Нет</option><option value="screen">На плоскости</option><option value="bottom">Снизу</option><option value="top">Сверху</option><option value="front">Спереди</option><option value="back">Сзади</option><option value="right">Справа</option><option value="left">Слева</option></select><input type="number" id="gridStep" aria-label="Шаг сетки" min="0.1" step="0.1" value="1" disabled></div>
+  <div class="row"><label for="gridOrg">Нулевая точка сетки</label><select id="gridOrg" style="width:auto" disabled></select></div>
   <div class="row"><label for="gridAng">Угол привязки сетки, °</label><input type="number" id="gridAng" min="-90" max="90" step="5" value="0" disabled></div>
   </details>
   <details class="pnl" open><summary><span id="taskTitle">Секущая плоскость</span></summary>
@@ -362,7 +363,7 @@ const FIG={
 };
 
 /* ---------- состояние ---------- */
-const S={grid:{side:'',step:1,ang:0},fig:'cube',task:'sec',lines:[],nl:2,dih:null,p:{},mode:'ang',ang:{al:30,ph:45,h:2,s:0},pts:[],show:'all',az:45,el:ISO_EL,roll:0,zoom:1};
+const S={grid:{side:'',step:1,ang:0,org:''},fig:'cube',task:'sec',lines:[],nl:2,dih:null,p:{},mode:'ang',ang:{al:30,ph:45,h:2,s:0},pts:[],show:'all',az:45,el:ISO_EL,roll:0,zoom:1};
 let body,plane,sec,piece,lines,dih;
 
 /* ---------- сечение и отсечение ---------- */
@@ -725,6 +726,9 @@ $('#oHatch').onchange=()=>{render();renderInfo()};
 
 function rebuildBody(reset){
   body=FIG[S.fig].build(S.p);body.edges=edgeList();
+  // нулевая точка сетки: угол габарита или вершина фигуры; та же вершина остаётся выбранной, если есть у новой фигуры
+  {const names=body.labels.filter(Boolean);if(!names.includes(S.grid.org))S.grid.org='';
+   $('#gridOrg').innerHTML='<option value="">Угол габарита</option>'+names.map(n=>`<option${n===S.grid.org?' selected':''}>${n}</option>`).join('')}
   if(reset){S.ang.h=+(body.H/2).toFixed(2);S.ang.s=0;S.pts=body.defPts?body.defPts.map(x=>({...x})):[]}
   else{S.ang.h=Math.min(S.ang.h,body.H);if(S.pts.length&&S.pts.some(p=>(p.v??Math.max(...p.e))>=body.V.length))S.pts=body.defPts.map(x=>({...x}))}
   $('#pmode').children[1].disabled=body.curved;
@@ -875,11 +879,12 @@ function render(){
   // повёрнута на угол привязки, условно бесконечна — к краям чертежа тает
   if(S.grid.side&&S.grid.step>0){
     const Rf=Math.max(W,H)*.75,gc=P(C),ga=S.grid.ang*RAD,ca=Math.cos(ga),sa=Math.sin(ga);let d='',o,e1,e2,L,st;
-    if(S.grid.side==='screen'){st=S.grid.step*sc;L=Rf;o=gc;e1=[ca,-sa];e2=[sa,ca]}
+    const ov=S.grid.org?body.V[body.labels.indexOf(S.grid.org)]:null;
+    if(S.grid.side==='screen'){st=S.grid.step*sc;L=Rf;o=ov?P(ov):gc;e1=[ca,-sa];e2=[sa,ca]}
     else{
       const f=CUBE.find(c=>c.k===S.grid.side),lo=[0,1,2].map(i=>Math.min(...body.V.map(v=>v[i]))),hi=[0,1,2].map(i=>Math.max(...body.V.map(v=>v[i])));
       const ax=f.n.findIndex(Boolean),[a,b]=[0,1,2].filter(i=>i!==ax),q=[0,0,0],A=[0,0,0],B=[0,0,0];
-      q[ax]=f.n[ax]>0?hi[ax]:lo[ax];q[a]=lo[a];q[b]=lo[b];A[a]=ca;A[b]=sa;B[a]=-sa;B[b]=ca;
+      q[ax]=f.n[ax]>0?hi[ax]:lo[ax];q[a]=ov?ov[a]:lo[a];q[b]=ov?ov[b]:lo[b];A[a]=ca;A[b]=sa;B[a]=-sa;B[b]=ca;
       // начало — угол стороны ящика; в экранных координатах на единицу длины
       o=P(q);const pa=P(add(q,A)),pb=P(add(q,B));e1=[pa[0]-o[0],pa[1]-o[1]];e2=[pb[0]-o[0],pb[1]-o[1]];st=S.grid.step;
       L=Rf/sc/Math.max(Math.abs(dot(f.n,w)),.15);
@@ -1474,7 +1479,7 @@ function renderNav(r,u,w){
     h+=`<g data-view="${f.k}" style="--f:${FCOL[f.k]}"><path d="M${pts.map(pr).join('L')}Z"/>${lab}</g>`;
   }
   const F=$('#vnF');F.innerHTML=h;
-  for(const t of F.querySelectorAll('text')){const g=t.parentNode,d=dot(CUBE.find(c=>c.k===g.dataset.view).n,w);condense(t,Math.max(20,d*52))}
+  for(const t of F.querySelectorAll('text')){const g=t.parentNode,d=dot(CUBE.find(c=>c.k===g.dataset.view).n,w);condense(t,Math.max(26,d*72))}
 }
 function toView(k){
   // сверху/снизу — не меняя стороны, с которой смотрели
@@ -1501,7 +1506,8 @@ $('#facts').addEventListener('click',e=>{if(e.target.closest('.how'))$('#howDlg'
 $('#howDlg .x').onclick=()=>$('#howDlg').close();
 $('#howDlg').addEventListener('click',e=>{if(e.target===$('#howDlg'))$('#howDlg').close()});
 $('#iso').onclick=()=>goView(45,ISO_EL,1);
-$('#gridSide').onchange=e=>{S.grid.side=e.target.value;$('#gridStep').disabled=$('#gridAng').disabled=!S.grid.side;render()};
+$('#gridSide').onchange=e=>{S.grid.side=e.target.value;$('#gridStep').disabled=$('#gridAng').disabled=$('#gridOrg').disabled=!S.grid.side;render()};
+$('#gridOrg').onchange=e=>{S.grid.org=e.target.value;render()};
 $('#gridAng').oninput=e=>{const v=parseFloat(e.target.value.replace(',','.'));if(isFinite(v)){S.grid.ang=v;render()}};
 $('#gridStep').oninput=e=>{const v=parseFloat(e.target.value.replace(',','.'));if(v>0){S.grid.step=v;render()}};
 { // подсказка: название кнопки-значка рядом с ней, видна 3 с
