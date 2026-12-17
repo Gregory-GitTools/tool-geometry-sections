@@ -16,7 +16,7 @@ html,body{margin:0;height:100%;font:14px/1.4 system-ui,-apple-system,"Segoe UI",
 .app{position:relative;display:grid;grid-template-columns:340px 1fr;height:100vh}
 .app.fold{grid-template-columns:0 1fr}
 .app.fold aside{visibility:hidden;padding:0;border:0}
-#fold{position:absolute;z-index:6;top:12px;left:347px;height:38px;padding:0 12px 0 8px;border:0;border-radius:8px;background:#eceff3;color:var(--ink);font:700 15px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-transform:uppercase;letter-spacing:.02em;cursor:pointer;display:flex;align-items:center;gap:6px}
+#fold{position:absolute;z-index:6;top:12px;left:347px;width:26px;height:38px;padding:0;border:0;border-radius:8px;background:#eceff3;color:var(--ink);cursor:pointer;display:grid;place-items:center}
 #fold:hover{color:var(--plane)}
 #fold svg{width:14px;height:14px;flex:none}
 .app.fold #fold{left:6px}
@@ -158,7 +158,7 @@ input[type=number]{width:86px;text-align:right}
 </head>
 <body>
 <div class="app fold">
-<button id="fold" type="button" aria-label="Показать панель"><svg viewBox="0 0 14 14"><path d="M9 2 4 7l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Размеры</button>
+<button id="fold" type="button" aria-label="Размеры"><svg viewBox="0 0 14 14"><path d="M9 2 4 7l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <aside>
   <details class="pnl"><summary><span>Фигура · <span id="figName"></span></span></summary>
   <div id="params"></div>
@@ -1573,7 +1573,7 @@ $('#gridStep').oninput=e=>{const v=parseFloat(e.target.value.replace(',','.'));i
   const hide=()=>{tip.classList.remove('show');cur=null;clearTimeout(timer)};
   document.addEventListener('pointerover',e=>{
     if(e.pointerType!=='mouse')return;
-    const b=e.target.closest('button[aria-label]:not(.fdbtn):not(#fold)'); // у кнопок барабана и граней мяча подпись и так видна
+    const b=e.target.closest('button[aria-label]:not(.fdbtn)'); // у кнопок барабана и граней мяча подпись и так видна
     if(b===cur)return;hide();if(!b)return;
     cur=b;tip.textContent=b.getAttribute('aria-label');
     const r=b.getBoundingClientRect(),w=tip.offsetWidth,hh=tip.offsetHeight;
@@ -1587,7 +1587,7 @@ $('#infoBox').addEventListener('toggle',()=>{if($('#infoBox').open)renderInfo()}
 new ResizeObserver(()=>{render();renderInfo()}).observe(document.body);
 // память положения: левая колонка и панели (по умолчанию всё свёрнуто)
 const app=document.querySelector('.app'),pnls=[...document.querySelectorAll('.pnl')],mem=JSON.parse(localStorage.getItem('sections-ui')||'{}');
-function setFold(f){app.classList.toggle('fold',f);$('#fold').setAttribute('aria-label',f?'Показать панель':'Скрыть панель')}
+function setFold(f){app.classList.toggle('fold',f)}
 function saveUI(){localStorage.setItem('sections-ui',JSON.stringify({fold:app.classList.contains('fold'),open:pnls.map(d=>d.open)}))}
 if('fold' in mem)setFold(mem.fold);if(mem.open)pnls.forEach((d,i)=>d.open=!!mem.open[i]);
 pnls.forEach(d=>d.addEventListener('toggle',saveUI));
