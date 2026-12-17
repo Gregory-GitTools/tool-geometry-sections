@@ -82,9 +82,9 @@ input[type=number]{width:86px;text-align:right}
 .ang{font:600 11.5px system-ui,sans-serif;fill:#7c2d12;paint-order:stroke;stroke:#fff;stroke-width:3.5px;stroke-linejoin:round}
 /* выбор фигуры: кнопка с иконкой, из неё вниз выезжает барабан (как меню в Padel) */
 /* полоса справа: за неё страница листается пальцем, фигура не цепляется; в ней кнопки видов и барабанов */
-#strip{position:absolute;top:0;right:0;bottom:0;width:68px;background:#eceff3;border-left:1px solid var(--line);touch-action:pan-y}
-.tbtn{position:absolute;z-index:5;right:8px;width:52px;height:52px;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.9);color:var(--ink);font:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .25s ease}
-.tbtn:hover{background:#fff;border-color:#aab3c0}
+#strip{position:absolute;top:0;right:0;bottom:0;width:68px;touch-action:pan-y}
+.tbtn{position:absolute;z-index:5;right:8px;width:52px;height:52px;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:#eceff3;color:var(--ink);font:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .25s ease}
+.tbtn:hover{background:#f4f6f8;border-color:#aab3c0}
 .tbtn.open{z-index:70;background:#fff;border-color:var(--accent);box-shadow:0 0 0 3px rgba(217,72,15,.25)}
 .tbtn svg{width:44px;height:44px}
 #drMode{top:8px}
@@ -540,9 +540,6 @@ DICON.mdih='<svg viewBox="-24 -24 48 48"><path d="M-16 12 6 18 20 8-2 2Z" fill="
 DICON.ldims='<svg viewBox="-24 -24 48 48"><path d="M-18 8H18M-18 3V13M18 3V13" stroke="#2563eb" stroke-width="2"/><text x="0" y="-2" text-anchor="middle" font-size="15" font-weight="700" fill="#2563eb" font-family="system-ui,sans-serif">4,3</text></svg>';
 DICON.body='<svg viewBox="-24 -24 48 48"><path d="M-14-4H6V16H-14ZM-14-4-4-14H16V6L6 16M6-4 16-14" fill="rgba(29,36,48,.06)" stroke="#1d2430" stroke-width="2" stroke-linejoin="round"/></svg>';
 DICON.dplanes='<svg viewBox="-24 -24 48 48"><path d="M-22 14 0 21 22 9 0 2Z" fill="rgba(37,99,235,.14)" stroke="#2563eb" stroke-width="1.5" stroke-linejoin="round"/><path d="M-22 14 0 21 4-21-18-22Z" fill="rgba(22,163,74,.14)" stroke="#16a34a" stroke-width="1.5" stroke-linejoin="round"/><path d="M-11 7 0 10.5 6 7.5-5 4Z" fill="rgba(37,99,235,.35)"/><path d="M-11 7 0 10.5 1.5-4.5-9.5-6Z" fill="rgba(22,163,74,.35)"/><path d="M-22 14 0 21" stroke="#7c3aed" stroke-width="2.6" stroke-linecap="round"/></svg>';
-// кнопка показа режима: рисунок режима поменьше и глаз — не путается ни с режимом, ни с пунктами своего барабана
-const eyeIcon=svg=>'<svg viewBox="-24 -24 48 48"><g transform="translate(-6 -6) scale(.7)">'+svg.replace(/^<svg[^>]*>|<\/svg>$/g,'')+
-  '</g><g transform="translate(10 11)"><path d="M-12 0Q0-10 12 0Q0 10-12 0Z" fill="#fff" stroke="#1d2430" stroke-width="2"/><circle r="4" fill="#1d2430"/><circle cx="1.3" cy="-1.3" r="1.2" fill="#fff"/></g></svg>';
 // галочка как кнопка барабана: нажатие переключает её, барабан остаётся открытым
 const chk=(id,icon,name)=>({icon:DICON[icon],name,x:1,on:()=>$('#'+id).checked,act(){const c=$('#'+id);c.checked=!c.checked;c.onchange()}});
 // часть фигуры: крестик у выбранной; у нижней/верхней он возвращает «Целиком», а «Целиком» — основа, остаётся
@@ -557,7 +554,7 @@ const LINES_ITEMS=[chk('oDims','ldims','Длины и расстояния'),chk
 const DIH_ITEMS=[chk('oHalf','half','Грани угла'),chk('oDplanes','dplanes','Плоскости'),chk('oAngles','angles','Величина угла'),chk('oDims','height','Прямоугольный треугольник')];
 for(const[id,items]of[['#drDims',FIGV_ITEMS],['#drSec',SEC_ITEMS],['#drLines',LINES_ITEMS],['#drDih',DIH_ITEMS]])makeDrum($(id),items,i=>{items[i].act()},()=>0);
 const TASKS=[{k:'sec',name:'Сечение',icon:DICON.all},{k:'lines',name:'Прямые',icon:DICON.mlines},{k:'dih',name:'Двугранный угол',icon:DICON.mdih}];
-$('#drDims').innerHTML=eyeIcon(DICON.body);$('#drSec').innerHTML=eyeIcon(DICON.all);$('#drLines').innerHTML=eyeIcon(DICON.mlines);$('#drDih').innerHTML=eyeIcon(DICON.mdih);
+$('#drDims').innerHTML=DICON.body;$('#drSec').innerHTML=DICON.hatch.replace(/icHatch/g,'icHatchB');$('#drLines').innerHTML=DICON.ldims;$('#drDih').innerHTML=DICON.angles;
 makeDrum($('#drMode'),TASKS.map(t=>({icon:t.icon,name:t.name,on:()=>S.task===t.k})),i=>{setTask(TASKS[i].k);return true},()=>TASKS.findIndex(t=>t.k===S.task),true);
 function setTask(t){if(t!=='sec'&&body.curved){toast('У тел вращения — только сечение');return}S.task=t;paintTask();update()}
 // шестерёнка: «Установить» — браузер сам предлагает окно установки; где не умеет — подсказка, как вручную
@@ -1413,7 +1410,7 @@ function goView(az,el,zoom=S.zoom){
 // нажатие поворачивает фигуру этой гранью к зрителю
 const CUBE=[{k:'front',n:[1,0,0],t:'Спереди'},{k:'back',n:[-1,0,0],t:'Сзади'},{k:'right',n:[0,1,0],t:'Справа'},{k:'left',n:[0,-1,0],t:'Слева'},{k:'top',n:[0,0,1],t:'Сверху'},{k:'bottom',n:[0,0,-1],t:'Снизу'}];
 // цвет грани в круге: спереди — оранжевый, сверху — красный, снизу — синий, справа — салатовый, слева — зелёный (очень светлые)
-const FCOL={front:'#ffe3c7',top:'#ffd6d6',bottom:'#d6e6ff',right:'#e8f7c2',left:'#cff0da',back:'#eceef2'};
+const FCOL={front:'#e8f7c2',top:'#ffd6d6',bottom:'#d6e6ff',right:'#ffe3c7',left:'#cff0da',back:'#eceef2'};
 const NAV={U:[0,1,-90],R:[1,0,0],D:[0,-1,90],L:[-1,0,180]};
 { // сектора круга: от угла c-45° до c+45°, между внешней и внутренней окружностью
   const R=65,r=24,pt=(rad,deg)=>`${(rad*Math.cos(deg*RAD)).toFixed(2)} ${(rad*Math.sin(deg*RAD)).toFixed(2)}`;
