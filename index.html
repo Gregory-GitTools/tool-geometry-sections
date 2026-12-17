@@ -853,7 +853,7 @@ function render(){
   const W=svg.clientWidth,H=svg.clientHeight;if(!W||!body)return;
   const {w,r,u}=camera();
   $('#iso').classList.toggle('on',nearAz(S.az,45)&&Math.abs(S.el-ISO_EL)<1e-6&&S.zoom===1);
-  renderNav(r,u);
+  renderNav(r,u,w);
   const sc=S.zoom*Math.min(W,H)*0.40/body.radius,C=body.center;
   // высокое окно (телефон): фигура ниже круга видов, если снизу есть место
   const R0=Math.min(W,H)*0.40,cy=Math.max(H/2,Math.min(H-R0-8,150+R0));
@@ -1409,7 +1409,7 @@ function goView(az,el,zoom=S.zoom){
 // круг видов: в каждом секторе — грань, нормаль которой ближе всего к этому направлению на экране;
 // нажатие поворачивает фигуру этой гранью к зрителю
 const CUBE=[{k:'front',n:[1,0,0],t:'Спереди'},{k:'back',n:[-1,0,0],t:'Сзади'},{k:'right',n:[0,1,0],t:'Справа'},{k:'left',n:[0,-1,0],t:'Слева'},{k:'top',n:[0,0,1],t:'Сверху'},{k:'bottom',n:[0,0,-1],t:'Снизу'}];
-// цвет грани в круге: спереди — оранжевый, сверху — красный, снизу — синий, справа — салатовый, слева — зелёный (очень светлые)
+// цвет грани в круге: спереди — салатовый, сверху — красный, снизу — синий, справа — оранжевый, слева — зелёный (очень светлые)
 const FCOL={front:'#e8f7c2',top:'#ffd6d6',bottom:'#d6e6ff',right:'#ffe3c7',left:'#cff0da',back:'#eceef2'};
 const NAV={U:[0,1,-90],R:[1,0,0],D:[0,-1,90],L:[-1,0,180]};
 { // сектора круга: от угла c-45° до c+45°, между внешней и внутренней окружностью
@@ -1422,13 +1422,16 @@ const NAV={U:[0,1,-90],R:[1,0,0],D:[0,-1,90],L:[-1,0,180]};
 // сжатый шрифт есть не везде — поджимаем буквы сами, чтобы подпись помещалась в свой сектор
 function condense(t,max){t.removeAttribute('textLength');const w=t.getComputedTextLength();if(!w)return;
   t.setAttribute('textLength',Math.min(w*.84,max).toFixed(1));t.setAttribute('lengthAdjust','spacingAndGlyphs')}
-function renderNav(r,u){
+function renderNav(r,u,w){
   for(const[id,[x,y]]of Object.entries(NAV)){
     const d=add(mul(r,x),mul(u,y)),f=CUBE.reduce((a,b)=>dot(b.n,d)>dot(a.n,d)?b:a),g=$('#vn'+id);
     g.dataset.view=f.k;g.style.setProperty('--f',FCOL[f.k]);g.lastChild.textContent=f.t.toUpperCase();g.setAttribute('aria-label',f.t);
     condense(g.lastChild,x?36:56);
   }
-  $('#vnC').classList.toggle('on',nearAz(S.az,TURN)&&Math.abs(S.el)<1e-6);
+  // середина — грань, которая сейчас ближе всех повёрнута к зрителю; нажатие ставит её прямо
+  const f=CUBE.reduce((a,b)=>dot(b.n,w)>dot(a.n,w)?b:a),c=$('#vnC');
+  if(c.dataset.view!==f.k){c.dataset.view=f.k;c.style.setProperty('--f',FCOL[f.k]);c.lastChild.textContent=f.t.toUpperCase();c.setAttribute('aria-label',f.t);condense(c.lastChild,36)}
+  c.classList.toggle('on',dot(f.n,w)>1-1e-6);
 }
 function toView(k){
   // сверху/снизу — не меняя стороны, с которой смотрели
