@@ -69,9 +69,9 @@ input[type=number]{width:86px;text-align:right}
 /* круг видов: крест делит на 4 сектора — грань, которая повернётся к зрителю; в середине «Спереди» */
 #vnav{position:absolute;z-index:5;top:8px;right:76px;width:134px;height:134px;pointer-events:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.18))}
 #vnav g{pointer-events:auto;cursor:pointer}
-#vnav path,#vnav circle{fill:rgba(255,255,255,.9);stroke:#c3cad5;stroke-width:1}
-#vnav g:hover path,#vnav g:hover circle{fill:#fff;stroke:#aab3c0}
-#vnav g:active path,#vnav g:active circle,#vnav .on circle{fill:#dfe3ea}
+#vnav path,#vnav circle{fill:var(--f,#fff);fill-opacity:.95;stroke:#c3cad5;stroke-width:1}
+#vnav g:hover path,#vnav g:hover circle{fill-opacity:1;stroke:#aab3c0;filter:brightness(1.03)}
+#vnav g:active path,#vnav g:active circle,#vnav .on circle{filter:brightness(.93)}
 #vnav text{font:700 12.5px "Roboto Condensed","Arial Narrow",sans-serif-condensed,system-ui,sans-serif;font-stretch:condensed;fill:var(--ink);text-anchor:middle;dominant-baseline:central;pointer-events:none}
 /* изометрия: в свободном углу над кругом видов, без кнопки — только три луча; в изометрии лучи бледнеют */
 #iso{position:absolute;z-index:6;top:2px;right:70px;width:30px;height:30px;padding:0;display:grid;place-items:center;border:0;background:none;color:var(--ink);cursor:pointer}
@@ -151,6 +151,7 @@ input[type=number]{width:86px;text-align:right}
   <h1>Сечения фигур</h1>
   <details class="pnl" open><summary><span>Фигура · <span id="figName"></span></span></summary>
   <div id="params"></div>
+  <div class="row"><label for="gridSide">Сетка</label><select id="gridSide" style="width:auto"><option value="">Нет</option><option value="bottom">Снизу</option><option value="top">Сверху</option><option value="front">Спереди</option><option value="back">Сзади</option><option value="right">Справа</option><option value="left">Слева</option></select><input type="number" id="gridStep" aria-label="Шаг сетки" min="0.1" step="0.1" value="1" disabled></div>
   </details>
   <details class="pnl" open><summary><span id="taskTitle">Секущая плоскость</span></summary>
   <div id="secBox">
@@ -360,7 +361,7 @@ const FIG={
 };
 
 /* ---------- состояние ---------- */
-const S={fig:'cube',task:'sec',lines:[],nl:2,dih:null,p:{},mode:'ang',ang:{al:30,ph:45,h:2,s:0},pts:[],show:'all',az:45,el:ISO_EL,zoom:1};
+const S={grid:{side:'',step:1},fig:'cube',task:'sec',lines:[],nl:2,dih:null,p:{},mode:'ang',ang:{al:30,ph:45,h:2,s:0},pts:[],show:'all',az:45,el:ISO_EL,zoom:1};
 let body,plane,sec,piece,lines,dih;
 
 /* ---------- сечение и отсечение ---------- */
@@ -863,6 +864,15 @@ function render(){
   const pt=a=>a[0].toFixed(1)+' '+a[1].toFixed(1);
   const M=piece||body,front=M.F.map(f=>dot(f.n,w)>1e-9);
   let h=`<defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="rgba(217,72,15,.13)"/><line x1="0" y1="0" x2="0" y2="7" stroke="rgba(217,72,15,.55)" stroke-width="1.3"/></pattern></defs>`;
+  // сетка на выбранной стороне габаритного ящика фигуры — очень тонкая, под всем остальным
+  if(S.grid.side&&S.grid.step>0){
+    const f=CUBE.find(c=>c.k===S.grid.side),lo=[0,1,2].map(i=>Math.min(...body.V.map(v=>v[i]))),hi=[0,1,2].map(i=>Math.max(...body.V.map(v=>v[i])));
+    const ax=f.n.findIndex(Boolean),at=f.n[ax]>0?hi[ax]:lo[ax],[a,b]=[0,1,2].filter(i=>i!==ax),st=S.grid.step;
+    const at3=(x,y)=>{const q=[0,0,0];q[ax]=at;q[a]=x;q[b]=y;return q};let d='';
+    for(const[i,j]of[[a,b],[b,a]])for(let k=0,m=Math.min(300,Math.floor((hi[i]-lo[i])/st+1e-9));k<=m;k++){
+      const t=lo[i]+k*st,p1=i===a?at3(t,lo[j]):at3(lo[j],t),p2=i===a?at3(t,hi[j]):at3(hi[j],t);d+=`M${pt(P(p1))}L${pt(P(p2))}`}
+    h+=`<path d="${d}" fill="none" stroke="#7d8796" stroke-width=".45" opacity=".75"/>`;
+  }
   // плоскость
   if($('#oPlane').checked&&!plane.bad){
     const n=plane.n,c0=sub(C,mul(n,dot(n,C)-plane.d)),m=body.radius*0.18;
@@ -1402,12 +1412,14 @@ function goView(az,el,zoom=S.zoom){
 // круг видов: в каждом секторе — грань, нормаль которой ближе всего к этому направлению на экране;
 // нажатие поворачивает фигуру этой гранью к зрителю
 const CUBE=[{k:'front',n:[1,0,0],t:'Спереди'},{k:'back',n:[-1,0,0],t:'Сзади'},{k:'right',n:[0,1,0],t:'Справа'},{k:'left',n:[0,-1,0],t:'Слева'},{k:'top',n:[0,0,1],t:'Сверху'},{k:'bottom',n:[0,0,-1],t:'Снизу'}];
+// цвет грани в круге: спереди — оранжевый, сверху — красный, снизу — синий, справа — салатовый, слева — зелёный (очень светлые)
+const FCOL={front:'#ffe3c7',top:'#ffd6d6',bottom:'#d6e6ff',right:'#e8f7c2',left:'#cff0da',back:'#eceef2'};
 const NAV={U:[0,1,-90],R:[1,0,0],D:[0,-1,90],L:[-1,0,180]};
 { // сектора круга: от угла c-45° до c+45°, между внешней и внутренней окружностью
   const R=65,r=24,pt=(rad,deg)=>`${(rad*Math.cos(deg*RAD)).toFixed(2)} ${(rad*Math.sin(deg*RAD)).toFixed(2)}`;
   $('#vnav').innerHTML=Object.entries(NAV).map(([id,[,,c]])=>{const m=(R+r)/2+1;
     return `<g id="vn${id}"><path d="M${pt(R,c-45)}A${R} ${R} 0 0 1 ${pt(R,c+45)}L${pt(r,c+45)}A${r} ${r} 0 0 0 ${pt(r,c-45)}Z"/><text x="${(m*Math.cos(c*RAD)).toFixed(1)}" y="${(m*Math.sin(c*RAD)).toFixed(1)}"></text></g>`}).join('')+
-    `<g id="vnC" data-view="front" aria-label="Спереди"><circle r="${r-2}"/><text style="font-size:11px">СПЕРЕДИ</text></g>`;
+    `<g id="vnC" data-view="front" aria-label="Спереди" style="--f:${FCOL.front}"><circle r="${r-2}"/><text style="font-size:11px">СПЕРЕДИ</text></g>`;
   condense($('#vnC text'),36);
 }
 // сжатый шрифт есть не везде — поджимаем буквы сами, чтобы подпись помещалась в свой сектор
@@ -1416,7 +1428,7 @@ function condense(t,max){t.removeAttribute('textLength');const w=t.getComputedTe
 function renderNav(r,u){
   for(const[id,[x,y]]of Object.entries(NAV)){
     const d=add(mul(r,x),mul(u,y)),f=CUBE.reduce((a,b)=>dot(b.n,d)>dot(a.n,d)?b:a),g=$('#vn'+id);
-    g.dataset.view=f.k;g.lastChild.textContent=f.t.toUpperCase();g.setAttribute('aria-label',f.t);
+    g.dataset.view=f.k;g.style.setProperty('--f',FCOL[f.k]);g.lastChild.textContent=f.t.toUpperCase();g.setAttribute('aria-label',f.t);
     condense(g.lastChild,x?36:56);
   }
   $('#vnC').classList.toggle('on',nearAz(S.az,TURN)&&Math.abs(S.el)<1e-6);
@@ -1446,6 +1458,8 @@ $('#facts').addEventListener('click',e=>{if(e.target.closest('.how'))$('#howDlg'
 $('#howDlg .x').onclick=()=>$('#howDlg').close();
 $('#howDlg').addEventListener('click',e=>{if(e.target===$('#howDlg'))$('#howDlg').close()});
 $('#iso').onclick=()=>goView(45,ISO_EL,1);
+$('#gridSide').onchange=e=>{S.grid.side=e.target.value;$('#gridStep').disabled=!S.grid.side;render()};
+$('#gridStep').oninput=e=>{const v=parseFloat(e.target.value.replace(',','.'));if(v>0){S.grid.step=v;render()}};
 { // подсказка: название кнопки-значка рядом с ней, видна 3 с
   const tip=$('#tip');let cur=null,timer=0;
   const hide=()=>{tip.classList.remove('show');cur=null;clearTimeout(timer)};
