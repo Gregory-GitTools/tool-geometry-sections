@@ -15,7 +15,7 @@
 html,body{margin:0;height:100%;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
 .app{display:grid;grid-template-columns:340px 1fr;height:100vh}
 aside{overflow-y:auto;scrollbar-gutter:stable;padding:12px 14px 20px;background:#fff;border-right:1px solid var(--line)}
-main{position:relative;min-width:0;min-height:0}
+main{position:relative;min-width:0;min-height:0;overflow:hidden}
 #view{width:calc(100% - 68px);height:100%;display:block;cursor:grab;touch-action:none;user-select:none}
 #view.drag{cursor:grabbing}
 h1{font-size:17px;margin:2px 0 6px}
@@ -83,7 +83,7 @@ input[type=number]{width:86px;text-align:right}
 /* выбор фигуры: кнопка с иконкой, из неё вниз выезжает барабан (как меню в Padel) */
 /* полоса справа: за неё страница листается пальцем, фигура не цепляется; в ней кнопки видов и барабанов */
 #strip{position:absolute;top:0;right:0;bottom:0;width:68px;background:#eceff3;border-left:1px solid var(--line);touch-action:pan-y}
-.tbtn{position:absolute;z-index:5;right:8px;width:52px;height:52px;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.9);color:var(--ink);font:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.tbtn{position:absolute;z-index:5;right:8px;width:52px;height:52px;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.9);color:var(--ink);font:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .25s ease}
 .tbtn:hover{background:#fff;border-color:#aab3c0}
 .tbtn.open{z-index:70;background:#fff;border-color:var(--accent);box-shadow:0 0 0 3px rgba(217,72,15,.25)}
 .tbtn svg{width:44px;height:44px}
@@ -93,6 +93,11 @@ input[type=number]{width:86px;text-align:right}
 #drSec,#drLines,#drDih{top:180px}
 #drSet{top:240px}
 .tbtn[hidden]{display:none}
+/* кнопки ниже открытого барабана уезжают вниз на его высоту и остаются нажимаемыми */
+.tbtn.pushed{z-index:65}
+/* подсказка у кнопки при наведении мыши — на 3 с */
+#tip{position:fixed;z-index:90;max-width:240px;padding:5px 9px;border-radius:7px;background:#1d2430;color:#fff;font-size:13px;line-height:1.3;pointer-events:none;box-shadow:0 3px 10px rgba(0,0,0,.25);opacity:0;transition:opacity .15s}
+#tip.show{opacity:1}
 .tbtn.on{background:var(--soft);box-shadow:inset 0 2px 5px rgba(0,0,0,.13)}
 #view .fd{cursor:pointer}
 #view .fd rect{fill:#fff;stroke:#0f766e;stroke-width:1.3}
@@ -180,10 +185,10 @@ input[type=number]{width:86px;text-align:right}
   <button id="iso" class="on" type="button" aria-label="Изометрия"><svg viewBox="-12 -12 24 24"><path d="M0 0V-10.5M0 0-9.1 5.25M0 0 9.1 5.25" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle r="2.2" fill="currentColor"/></svg></button>
   <button id="figBtn" class="tbtn" type="button"></button>
   <button id="drMode" class="tbtn" type="button" aria-label="Режим"></button>
-  <button id="drSec" class="tbtn" type="button" aria-label="Сечение"><svg viewBox="-24 -24 48 48"><path d="M-21 11-7-11H21L7 11Z" fill="rgba(37,99,235,.18)" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/></svg></button>
-  <button id="drLines" class="tbtn" type="button" aria-label="Прямые" hidden></button>
-  <button id="drDih" class="tbtn" type="button" aria-label="Двугранный угол" hidden></button>
-  <button id="drDims" class="tbtn" type="button" aria-label="Вид фигуры"></button>
+  <button id="drSec" class="tbtn" type="button" aria-label="Показ сечения"><svg viewBox="-24 -24 48 48"><path d="M-21 11-7-11H21L7 11Z" fill="rgba(37,99,235,.18)" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/></svg></button>
+  <button id="drLines" class="tbtn" type="button" aria-label="Показ прямых" hidden></button>
+  <button id="drDih" class="tbtn" type="button" aria-label="Показ двугранного угла" hidden></button>
+  <button id="drDims" class="tbtn" type="button" aria-label="Показ фигуры"></button>
   <input id="fdIn" type="number" step="0.1" hidden>
   <button id="drSet" class="tbtn" type="button" aria-label="Настройки"><svg viewBox="-24 -24 48 48"><circle r="14" fill="none" stroke="#1d2430" stroke-width="6" stroke-dasharray="5.5 5.5"/><circle r="10.5" fill="none" stroke="#1d2430" stroke-width="5"/></svg></button>
   <!-- состояние галочек и режима показа; управляются барабанами -->
@@ -205,6 +210,8 @@ input[type=number]{width:86px;text-align:right}
     <label><input type="checkbox" id="oTilt"> Наклон плоскости к основанию</label>
     <label><input type="checkbox" id="oHeight"> Высота фигуры</label>
     <label><input type="checkbox" id="oHalf" checked> Грани двугранного угла</label>
+    <label><input type="checkbox" id="oDplanes"> Плоскости двугранного угла</label>
+    <label><input type="checkbox" id="oBody" checked> Фигура</label>
   </div>
   </div>
   <svg id="vnav" viewBox="-67 -67 134 134"></svg>
@@ -243,6 +250,7 @@ input[type=number]{width:86px;text-align:right}
 </ul>
 </div></dialog>
 </div>
+<div id="tip" role="tooltip"></div>
 <script>
 'use strict';
 const $=s=>document.querySelector(s);
@@ -431,15 +439,17 @@ const DICON={"all": "<svg viewBox=\"-24 -24 48 48\"><path d=\"M-13 -15H13V15H-13
 // барабан: кнопки по дуге, в центре крупно, к краям темнее и прозрачнее, по кругу.
 // Крутится пальцем или колёсиком, встаёт ближайшей кнопкой в центр; нажатая кнопка докручивается и срабатывает.
 // items: [{icon, name, on(), x}]; x — у включённого крестик в углу; pick(i) — действие, вернёт true — барабан закрывается
-function makeDrum(toggle,items,pick,startAt){
-  const BTN=64,GAP=78,DETENT=0.7,n=items.length;
+let openDrum=null;
+// hideOn — у барабанов выбора: выбранное уже на кнопке, в барабане его нет
+function makeDrum(toggle,items,pick,startAt,hideOn){
+  const BTN=64,GAP=78,DETENT=0.7;let n=items.length,list=[],cells=[],pushed=[];
   const shade=document.createElement('div');shade.className='fdshade';shade.hidden=true;
   const box=document.createElement('div');box.className='fdrum closed';
   shade.append(box);document.body.append(shade);
-  const cells=items.map(it=>{const cell=document.createElement('div');cell.className='fdcell';
+  const all=items.map(it=>{const cell=document.createElement('div');cell.className='fdcell';
     cell.innerHTML=`<button class="fdbtn" type="button" aria-label="${it.name}">${it.icon}${it.x?'<i class="fdx"><svg viewBox="0 0 12 12"><path d="M2 2 10 10M10 2 2 10" stroke="#1d2430" stroke-width="2.4" stroke-linecap="round"/></svg></i>':''}</button><span class="fdlabel">${it.name}</span>`;return cell});
-  box.append(...cells);
-  const mark=()=>cells.forEach((c,i)=>c.firstChild.classList.toggle('on',items[i].on()));
+  box.append(...all);
+  const mark=()=>cells.forEach((c,i)=>c.firstChild.classList.toggle('on',items[list[i]].on()));
   let raw=0,target=0,frame=0,onArrive=null;
   const geom=()=>{const full=box.clientHeight/2-BTN/2-4;
     const half=Math.max(1,Math.min(n/2+0.5,Math.PI/2/Math.asin(Math.min(1,GAP/full)))),step=Math.PI/2/half;
@@ -451,6 +461,7 @@ function makeDrum(toggle,items,pick,startAt){
   function layout(){
     if(shade.hidden)return;
     const cy=box.clientHeight/2,{radius,step}=geom(),off=shownAt(raw);
+    for(const c of all)if(!cells.includes(c))c.hidden=true;
     cells.forEach((cell,i)=>{const a=wrap(i-off)*step;
       if(Math.abs(a)>=Math.PI/2){cell.hidden=true;return}
       const k=Math.cos(a);cell.hidden=false;
@@ -483,19 +494,27 @@ function makeDrum(toggle,items,pick,startAt){
   shade.addEventListener('click',e=>{
     if(suppressClick){suppressClick=false;return}
     const b=e.target.closest('.fdbtn');if(!b){close();return}
-    const i=cells.indexOf(b.parentElement),go=()=>{if(pick(i))close();else mark()};
+    const i=cells.indexOf(b.parentElement);if(i<0)return;
+    const go=()=>{if(pick(list[i]))close();else mark()};
     if(i===centerIndex()&&Math.abs(raw-Math.round(raw))<0.01)go();else spinTo(i,go)});
+  const api={open,close};
   function open(){
-    const t=toggle.getBoundingClientRect();shade.hidden=false;
-    const top=t.bottom+10,room=innerHeight-top-12;
-    box.style.top=top+'px';box.style.left=(t.left+(t.width-BTN)/2)+'px';box.style.height=Math.min(room,need())+'px';
-    cancelAnimationFrame(frame);raw=target=startAt();mark();
+    if(openDrum&&openDrum!==api)openDrum.close();openDrum=api;
+    const s0=startAt();list=items.map((_,j)=>j).filter(j=>!(hideOn&&items[j].on()));cells=list.map(j=>all[j]);n=list.length;
+    // как в Atlas: барабан выезжает сразу под своей кнопкой, кнопки ниже уходят вниз на его высоту
+    const host=toggle.offsetParent.getBoundingClientRect(),top=host.top+toggle.offsetTop+toggle.offsetHeight+10,hgt=Math.min(innerHeight-top-12,need());
+    shade.hidden=false;
+    box.style.top=top+'px';box.style.left=(host.left+toggle.offsetLeft+(toggle.offsetWidth-BTN)/2)+'px';box.style.height=hgt+'px';
+    pushed=[...document.querySelectorAll('.tbtn')].filter(b=>b!==toggle&&!b.hidden&&b.offsetParent===toggle.offsetParent&&b.offsetTop>toggle.offsetTop);
+    for(const b of pushed){b.classList.add('pushed');b.style.transform=`translateY(${hgt+10}px)`}
+    cancelAnimationFrame(frame);raw=target=hideOn?Math.max(0,list.findIndex(j=>j>s0)):s0;mark();
     layout();toggle.classList.add('open');toggle.setAttribute('aria-expanded','true');
     requestAnimationFrame(()=>{shade.classList.add('show');box.classList.remove('closed')});
   }
   function close(){
     if(shade.hidden)return;
-    toggle.classList.remove('open');toggle.setAttribute('aria-expanded','false');
+    toggle.classList.remove('open');toggle.setAttribute('aria-expanded','false');if(openDrum===api)openDrum=null;
+    for(const b of pushed){b.style.transform='';setTimeout(()=>{if(!b.style.transform)b.classList.remove('pushed')},250)}pushed=[];
     shade.classList.remove('show');box.classList.add('closed');
     setTimeout(()=>{if(box.classList.contains('closed'))shade.hidden=true},250);
   }
@@ -505,12 +524,12 @@ function makeDrum(toggle,items,pick,startAt){
     if(e.key==='Escape')close();
     else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();spinTo(centerIndex()+(e.key==='ArrowDown'?1:-1))}
     else if(e.key==='Enter'){e.preventDefault();cells[centerIndex()].firstChild.click()}});
-  addEventListener('resize',()=>{if(!shade.hidden)open()});
-  return{open,close};
+  addEventListener('resize',()=>{if(!shade.hidden&&!box.classList.contains('closed'))open()});
+  return api;
 }
 const FKEYS=Object.keys(FIG);
 const figDrum=makeDrum($('#figBtn'),FKEYS.map(k=>({icon:figIcon(k),name:FIG[k].name,on:()=>S.fig===k})),
-  i=>{if(FKEYS[i]!==S.fig)setFigure(FKEYS[i]);return true},()=>FKEYS.indexOf(S.fig));
+  i=>{if(FKEYS[i]!==S.fig)setFigure(FKEYS[i]);return true},()=>FKEYS.indexOf(S.fig),true);
 DICON.fig='<svg viewBox="-24 -24 48 48"><path d="M-14-4H6V16H-14ZM-14-4-4-14H16V6L6 16M6-4 16-14" fill="none" stroke="#1d2430" stroke-width="1.8" stroke-linejoin="round"/><rect x="-19" y="-21" width="22" height="13" rx="4" fill="#fff" stroke="#0f766e" stroke-width="1.5"/><text x="-8" y="-11" text-anchor="middle" font-size="10" font-weight="700" fill="#0f766e" font-family="system-ui,sans-serif">a</text></svg>';
 DICON.tilt='<svg viewBox="-24 -24 48 48"><path d="M-18 14H20" stroke="#1d2430" stroke-width="2" stroke-linecap="round"/><path d="M-18 14 16-12" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round"/><path d="M-4 14A14 14 0 0 0-6.9 5.5" fill="none" stroke="#7c2d12" stroke-width="2"/><text x="6" y="10" text-anchor="middle" font-size="13" font-weight="700" fill="#7c2d12" font-family="system-ui,sans-serif">α</text></svg>';
 DICON.height='<svg viewBox="-24 -24 48 48"><path d="M-17 15H17L0-17Z" fill="none" stroke="#1d2430" stroke-width="1.8" stroke-linejoin="round"/><path d="M0-17V15" stroke="#0f766e" stroke-width="2.4" stroke-dasharray="4 2.5"/><path d="M0 9H6V15" fill="none" stroke="#0f766e" stroke-width="1.8"/></svg>';
@@ -518,22 +537,27 @@ DICON.half='<svg viewBox="-24 -24 48 48"><path d="M-16 12 6 18 20 8-2 2Z" fill="
 DICON.mlines='<svg viewBox="-24 -24 48 48"><path d="M-19 11 19-9" stroke="#2563eb" stroke-width="3" stroke-linecap="round"/><path d="M-11-17 9 17" stroke="#16a34a" stroke-width="3" stroke-linecap="round"/></svg>';
 DICON.mdih='<svg viewBox="-24 -24 48 48"><path d="M-16 12 6 18 20 8-2 2Z" fill="rgba(37,99,235,.16)" stroke="#2563eb" stroke-width="1.6" stroke-linejoin="round"/><path d="M-16 12 6 18 8-8-14-14Z" fill="rgba(22,163,74,.16)" stroke="#16a34a" stroke-width="1.6" stroke-linejoin="round"/><path d="M-16 12 6 18" stroke="#7c3aed" stroke-width="3" stroke-linecap="round"/><path d="M2.3 9.8A9 9 0 0 0-4.3 6" fill="none" stroke="#7c2d12" stroke-width="2.2"/></svg>';
 DICON.ldims='<svg viewBox="-24 -24 48 48"><path d="M-18 8H18M-18 3V13M18 3V13" stroke="#2563eb" stroke-width="2"/><text x="0" y="-2" text-anchor="middle" font-size="15" font-weight="700" fill="#2563eb" font-family="system-ui,sans-serif">4,3</text></svg>';
+DICON.body='<svg viewBox="-24 -24 48 48"><path d="M-14-4H6V16H-14ZM-14-4-4-14H16V6L6 16M6-4 16-14" fill="rgba(29,36,48,.06)" stroke="#1d2430" stroke-width="2" stroke-linejoin="round"/></svg>';
+DICON.dplanes='<svg viewBox="-24 -24 48 48"><path d="M-22 14 0 21 22 9 0 2Z" fill="rgba(37,99,235,.14)" stroke="#2563eb" stroke-width="1.5" stroke-linejoin="round"/><path d="M-22 14 0 21 4-21-18-22Z" fill="rgba(22,163,74,.14)" stroke="#16a34a" stroke-width="1.5" stroke-linejoin="round"/><path d="M-11 7 0 10.5 6 7.5-5 4Z" fill="rgba(37,99,235,.35)"/><path d="M-11 7 0 10.5 1.5-4.5-9.5-6Z" fill="rgba(22,163,74,.35)"/><path d="M-22 14 0 21" stroke="#7c3aed" stroke-width="2.6" stroke-linecap="round"/></svg>';
+// кнопка показа режима: рисунок режима поменьше и глаз — не путается ни с режимом, ни с пунктами своего барабана
+const eyeIcon=svg=>'<svg viewBox="-24 -24 48 48"><g transform="translate(-6 -6) scale(.7)">'+svg.replace(/^<svg[^>]*>|<\/svg>$/g,'')+
+  '</g><g transform="translate(10 11)"><path d="M-12 0Q0-10 12 0Q0 10-12 0Z" fill="#fff" stroke="#1d2430" stroke-width="2"/><circle r="4" fill="#1d2430"/><circle cx="1.3" cy="-1.3" r="1.2" fill="#fff"/></g></svg>';
 // галочка как кнопка барабана: нажатие переключает её, барабан остаётся открытым
 const chk=(id,icon,name)=>({icon:DICON[icon],name,x:1,on:()=>$('#'+id).checked,act(){const c=$('#'+id);c.checked=!c.checked;c.onchange()}});
 // часть фигуры: крестик у выбранной; у нижней/верхней он возвращает «Целиком», а «Целиком» — основа, остаётся
 const shw=(v,icon,name)=>({icon:DICON[icon],name,x:1,on:()=>S.show===v,act(){$(`#show [data-v="${S.show===v?'all':v}"]`).click()}});
 // барабаны: вид фигуры — во всех режимах; третья кнопка — показ своего режима (сечение, прямые, двугранный угол)
-const FIGV_ITEMS=[chk('oFig','fig','Размеры фигуры'),chk('oHeight','height','Высота'),chk('oLabels','labels','Названия вершин'),
+const FIGV_ITEMS=[chk('oBody','body','Фигура'),chk('oFig','fig','Размеры фигуры'),chk('oHeight','height','Высота'),chk('oLabels','labels','Названия вершин'),
   chk('oPoints','points','Точки вершин'),chk('oHidden','hidden','Невидимые линии')];
 const SEC_ITEMS=[shw('all','all','Целиком'),shw('low','low','Нижняя часть'),shw('up','up','Верхняя часть'),
   chk('oPlane','plane','Плоскость'),chk('oHatch','hatch','Штриховка'),chk('oDims','dims','Размеры сторон'),chk('oAngles','angles','Размеры углов'),
   chk('oTilt','tilt','Наклон к основанию')];
 const LINES_ITEMS=[chk('oDims','ldims','Длины и расстояния'),chk('oAngles','angles','Углы')];
-const DIH_ITEMS=[chk('oHalf','half','Грани угла'),chk('oAngles','angles','Величина угла'),chk('oDims','height','Прямоугольный треугольник')];
+const DIH_ITEMS=[chk('oHalf','half','Грани угла'),chk('oDplanes','dplanes','Плоскости'),chk('oAngles','angles','Величина угла'),chk('oDims','height','Прямоугольный треугольник')];
 for(const[id,items]of[['#drDims',FIGV_ITEMS],['#drSec',SEC_ITEMS],['#drLines',LINES_ITEMS],['#drDih',DIH_ITEMS]])makeDrum($(id),items,i=>{items[i].act()},()=>0);
-$('#drDims').innerHTML=DICON.fig;$('#drLines').innerHTML=DICON.ldims;$('#drDih').innerHTML=DICON.angles;
 const TASKS=[{k:'sec',name:'Сечение',icon:DICON.all},{k:'lines',name:'Прямые',icon:DICON.mlines},{k:'dih',name:'Двугранный угол',icon:DICON.mdih}];
-makeDrum($('#drMode'),TASKS.map(t=>({icon:t.icon,name:t.name,on:()=>S.task===t.k})),i=>{setTask(TASKS[i].k);return true},()=>TASKS.findIndex(t=>t.k===S.task));
+$('#drDims').innerHTML=eyeIcon(DICON.body);$('#drSec').innerHTML=eyeIcon(DICON.all);$('#drLines').innerHTML=eyeIcon(DICON.mlines);$('#drDih').innerHTML=eyeIcon(DICON.mdih);
+makeDrum($('#drMode'),TASKS.map(t=>({icon:t.icon,name:t.name,on:()=>S.task===t.k})),i=>{setTask(TASKS[i].k);return true},()=>TASKS.findIndex(t=>t.k===S.task),true);
 function setTask(t){if(t!=='sec'&&body.curved){toast('У тел вращения — только сечение');return}S.task=t;paintTask();update()}
 // шестерёнка: «Установить» — браузер сам предлагает окно установки; где не умеет — подсказка, как вручную
 let installPrompt=null,toastTimer=0;
@@ -551,7 +575,7 @@ const SET_ITEMS=[{icon:'<svg viewBox="-24 -24 48 48"><rect x="-10" y="-18" width
     else toast('Меню браузера ⋮ → «Установить приложение» или «Добавить на главный экран»')}}];
 makeDrum($('#drSet'),SET_ITEMS,i=>{SET_ITEMS[i].act();return true},()=>0);
 function setFigure(k){
-  S.fig=k;$('#figBtn').innerHTML=figIcon(k);$('#figName').textContent=FIG[k].name;$('#figBtn').setAttribute('aria-label',FIG[k].name);S.p={};for(const q of FIG[k].params)if(!q.get)S.p[q.k]=q.v;
+  S.fig=k;$('#figBtn').innerHTML=figIcon(k);$('#figName').textContent=FIG[k].name;$('#figBtn').setAttribute('aria-label','Фигура: '+FIG[k].name);S.p={};for(const q of FIG[k].params)if(!q.get)S.p[q.k]=q.v;
   buildParams();rebuildBody(true);
 }
 // новое значение размера (из панели или с чертежа); false — недопустимое
@@ -697,7 +721,7 @@ function setMode(m){
 }
 $('#pmode').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled)setMode(b.dataset.v)};
 $('#show').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.show=b.dataset.v;for(const x of $('#show').children)x.classList.toggle('on',x===b);update()};
-for(const id of ['oPlane','oHidden','oLabels','oDims','oAngles','oPoints','oTilt','oHeight','oHalf'])$('#'+id).onchange=render;
+for(const id of ['oPlane','oHidden','oLabels','oDims','oAngles','oPoints','oTilt','oHeight','oHalf','oDplanes','oBody'])$('#'+id).onchange=render;
 $('#oHatch').onchange=()=>{render();renderInfo()};
 
 function rebuildBody(reset){
@@ -741,32 +765,34 @@ function analyzeDih(){
   const named=[];let k=0;
   const nm=p=>{const v=vName(p);if(v)return v;const f=named.find(q=>len(sub(q.p,p))<eps);if(f)return f.n;const n=SECL[k++];named.push({p,n});return n};
   const names=[A,B,M,N].map(nm),known=p=>vName(p)||named.find(q=>len(sub(q.p,p))<eps)?.n;
-  const tOf=X=>dot(sub(X,A),e)/L,foot=X=>add(A,mul(e,dot(sub(X,A),e)));
+  const foot=X=>add(A,mul(e,dot(sub(X,A),e)));
   const fM=foot(M),fN=foot(N),v1=norm(sub(M,fM)),v2=norm(sub(N,fN)),c=Math.max(-1,Math.min(1,dot(v1,v2)));
-  const inSeg=t=>t>-1e-9&&t<1+1e-9;
-  // вершина линейного угла O — основание перпендикуляра из точки грани, если оно на отрезке ребра
-  let O,R1,R2,X=null,side=0;
-  if(inSeg(tOf(M))){O=fM;R1=M;R2=len(sub(fN,fM))<eps?N:add(O,mul(v2,len(sub(N,fN))));X=M;side=2}
-  else if(inSeg(tOf(N))){O=fN;R2=N;R1=add(O,mul(v1,len(sub(M,fM))));X=N;side=1}
-  else{O=lerp(A,B,.5);R1=add(O,mul(v1,len(sub(M,fM))));R2=add(O,mul(v2,len(sub(N,fN))))}
   // половина сечения плоскостью грани — со стороны её точки
   const half=v=>{const n=norm(cross(e,v)),sc=section(body,{n,d:dot(n,A)});if(!sc.pts.length)return null;
     const f=p=>dot(sub(p,A),v),q=sc.pts.map(x=>x.p),out=[];
     for(let i=0;i<q.length;i++){const a=q[i],b=q[(i+1)%q.length],fa=f(a),fb=f(b);
       if(fa>=-eps)out.push(a);if((fa>eps&&fb<-eps)||(fa<-eps&&fb>eps))out.push(lerp(a,b,fa/(fa-fb)))}
     return out.length>=3?out:null};
-  // прямоугольный треугольник: перпендикуляр из точки одной грани на плоскость другой
+  const half1=half(v1),half2=half(v2);
+  // вершина линейного угла O — всегда середина ребра; лучи — до поверхности фигуры
+  const O=lerp(A,B,.5),reach=(q,v,dflt)=>{let best=0;
+    if(q)for(let i=0;i<q.length;i++){const a=q[i],ed=sub(q[(i+1)%q.length],a),cx=cross(v,ed),c2=dot(cx,cx);if(c2<1e-12)continue;
+      const lam=dot(cross(sub(a,O),ed),cx)/c2,mu=dot(cross(sub(a,O),v),cx)/c2;if(mu>-1e-9&&mu<1+1e-9&&lam>best)best=lam}
+    return best>eps?best:dflt};
+  const R1=add(O,mul(v1,reach(half1,v1,len(sub(M,fM))))),R2=add(O,mul(v2,reach(half2,v2,len(sub(N,fN)))));
+  const R1n=known(R1)||'X',R2n=known(R2)||'Y';
+  // прямоугольный треугольник: перпендикуляр из конца луча первой грани на плоскость второй (при 90° — наоборот)
   let tri=null;
-  if(X){const v=side===2?v2:v1,n=norm(cross(e,v)),H=sub(X,mul(n,dot(sub(X,O),n))),OH=len(sub(H,O));
-    if(OH>eps)tri={X,H,XH:len(sub(X,H)),OH,OX:len(sub(X,O)),obt:dot(sub(H,O),v)<0,Xn:names[side===2?2:3],pl:names[0]+names[1]+names[side===2?3:2]}}
+  for(const[X,v,Xn,pl]of[[R1,v2,R1n,names[0]+names[1]+names[3]],[R2,v1,R2n,names[0]+names[1]+names[2]]]){
+    const n=norm(cross(e,v)),H=sub(X,mul(n,dot(sub(X,O),n))),OH=len(sub(H,O));
+    if(OH>eps){tri={X,H,XH:len(sub(X,H)),OH,OX:len(sub(X,O)),obt:dot(sub(H,O),v)<0,Xn,pl};break}}
   const used=new Set([...names,...body.labels]);
   const pick=(p,list)=>known(p)||list.find(x=>!used.has(x));
   // у пирамид и конуса центр основания — O, тогда вершина линейного угла — K
   const center=tri&&len(tri.H)<eps&&!body.labels.some(l=>l.includes('₁'));
   const On=pick(O,center?['K','T']:['O','T']);used.add(On);
   if(tri){tri.Hn=pick(tri.H,center?['O','H']:['H','O']);used.add(tri.Hn)}
-  const R1n=known(R1)||'X',R2n=known(R2)||'Y';
-  return{ok:true,A,B,M,N,names,e,L,O,On,tO:tOf(O),R1,R2,R1n,R2n,v1,v2,c,phi:deg(Math.acos(c)),half1:half(v1),half2:half(v2),tri};
+  return{ok:true,A,B,M,N,names,e,L,O,On,R1,R2,R1n,R2n,v1,v2,c,phi:deg(Math.acos(c)),half1,half2,tri};
 }
 let dihShow=[];
 const DCOL=['#7c3aed','#7c3aed','#2563eb','#16a34a'];
@@ -793,7 +819,7 @@ function renderDihInfo(){
   let h=`<div class="lt"><i class="chip" style="background:${DCOL[0]}"></i>Двугранный угол при ребре ${E}</div>`;
   h+=fx('Грани',`${E}${m} и ${E}${n}`,'Двугранный угол — фигура из двух полуплоскостей с общей границей — ребром.');
   h+=fx('Линейный угол',`∠${D.R1n}${O}${D.R2n}`,`Из одной точки ребра в каждой грани проводят перпендикуляр к ребру: ${O}${D.R1n} ⟂ ${E}, ${O}${D.R2n} ⟂ ${E}. Двугранный угол измеряется своим линейным углом.`);
-  if(D.tO>1e-9&&D.tO<1-1e-9)h+=fx(`${O} ∈ ${E}`,Math.abs(D.tO-.5)<1e-9?'середина':`${a}${O} = ${fmt(D.tO*D.L)}, ${O}${b} = ${fmt((1-D.tO)*D.L)}`);
+  h+=fx(`${O} ∈ ${E}`,`середина, ${a}${O} = ${O}${b} = ${fmt(D.L/2)}`);
   h+=fx('Величина φ',dihVal(D.phi));
   if(D.tri){const T=D.tri,X=T.Xn,H=T.Hn;
     h+=`<div class="lt">Треугольник ${X}${O}${H}</div>`;
@@ -846,6 +872,12 @@ function render(){
     const q=[[x1,y1],[x1,y0],[x0,y0],[x0,y1]].map(([x,y])=>P(add(o,add(mul(e1,x),mul(e2,y)))));
     h+=`<path d="M${q.map(pt).join('L')}Z" fill="rgba(37,99,235,.08)" stroke="rgba(37,99,235,.45)" stroke-width="1"/>`;
   }
+  // плоскости двугранного угла — полуплоскости от прямой ребра, шире фигуры
+  if(S.task==='dih'&&dih.ok&&$('#oDplanes').checked){const D=dih,Rb=body.radius*1.5,c=add(D.A,mul(D.e,dot(sub(C,D.A),D.e)));
+    for(const[v,col]of[[D.v1,'37,99,235'],[D.v2,'22,163,74']]){const a=add(c,mul(D.e,-Rb)),b=add(c,mul(D.e,Rb));
+      h+=`<path d="M${[a,b,add(b,mul(v,Rb)),add(a,mul(v,Rb))].map(q=>pt(P(q))).join('L')}Z" fill="rgba(${col},.07)" stroke="rgba(${col},.45)" stroke-width="1"/>`}
+    h+=`<path d="M${pt(P(add(c,mul(D.e,-Rb))))}L${pt(P(add(c,mul(D.e,Rb))))}" stroke="${DCOL[0]}" stroke-width="1.2" opacity=".6"/>`;
+  }
   const secP=sec.pts.map(q=>P(q.p));
   if(secP.length&&$('#oHatch').checked)h+=`<path d="M${secP.map(pt).join('L')}Z" fill="url(#hatch)"/>`;
   // рёбра
@@ -857,8 +889,9 @@ function render(){
     (fr.some(Boolean)?vis:hid).push([e.a,e.b]);
   }
   const path=segs=>chains(segs).map(l=>'M'+l.map(i=>pt(P(M.V[i]))).join('L')).join('');
-  if($('#oHidden').checked&&hid.length)h+=`<path d="${path(hid)}" fill="none" stroke="#1d2430" stroke-width="1.1" stroke-dasharray="6 4" opacity=".55"/>`;
-  h+=`<path d="${path(vis)}" fill="none" stroke="#1d2430" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const showBody=$('#oBody').checked;
+  if(showBody&&$('#oHidden').checked&&hid.length)h+=`<path d="${path(hid)}" fill="none" stroke="#1d2430" stroke-width="1.1" stroke-dasharray="6 4" opacity=".55"/>`;
+  if(showBody)h+=`<path d="${path(vis)}" fill="none" stroke="#1d2430" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`;
   // прямые: по видимой грани — сплошная, внутри фигуры и за ней — штрих, снаружи — тонкое продолжение (до общего перпендикуляра)
   if(S.task==='lines'){
     for(const l of lines.L){
@@ -903,7 +936,7 @@ function render(){
       for(const[a,b,v]of[[T.X,T.H,T.XH],[D.O,T.H,T.OH]]){const m=P(lerp(a,b,.5));h+=`<text class="dim" style="fill:#4b5563" x="${(m[0]+8).toFixed(1)}" y="${(m[1]+4).toFixed(1)}">${fmt(v)}</text>`}
     }
     h+=ln(D.O,D.R1,DCOL[2],2.4)+ln(D.O,D.R2,DCOL[3],2.4);
-    const eo=D.tO<.5?D.e:mul(D.e,-1);h+=sq(D.O,eo,D.v1,'#7c2d12')+sq(D.O,eo,D.v2,'#7c2d12');
+    const eo=D.e;h+=sq(D.O,eo,D.v1,'#7c2d12')+sq(D.O,eo,D.v2,'#7c2d12');
     const rad=body.radius*.2,ph=Math.acos(D.c),w2=norm(sub(D.v2,mul(D.v1,D.c)));
     h+=`<path d="M${idx(25).map(k=>pt(P(add(D.O,add(mul(D.v1,Math.cos(ph*k/24)*rad),mul(w2,Math.sin(ph*k/24)*rad)))))).join('L')}" fill="none" stroke="#7c2d12" stroke-width="1.8"/>`;
     if($('#oAngles').checked){const t=P(add(D.O,mul(norm(add(D.v1,D.v2)),rad*2.1)));h+=`<text class="ang" x="${t[0].toFixed(1)}" y="${(t[1]+4).toFixed(1)}" text-anchor="middle">φ = ${fmt(D.phi,1)}°</text>`}
@@ -935,7 +968,7 @@ function render(){
     if(S.task==='dih'&&dih.ok){
       const done=new Set(body.labels),put=(p,t,c)=>{if(t&&!done.has(t)){done.add(t);lab(P(p),t,c)}};
       [dih.A,dih.B,dih.M,dih.N].forEach((p,k)=>put(p,dih.names[k],DCOL[k]));put(dih.O,dih.On,'#1d2430');
-      if(dih.R1n==='X')put(dih.R1,'X',DCOL[2]);if(dih.R2n==='Y')put(dih.R2,'Y',DCOL[3]);
+      put(dih.R1,dih.R1n,DCOL[2]);put(dih.R2,dih.R2n,DCOL[3]);
       if($('#oDims').checked&&dih.tri)put(dih.tri.H,dih.tri.Hn,'#4b5563');
     }
   }
@@ -943,7 +976,7 @@ function render(){
   proj=P;
   if(!body.curved){
     // без «Точек вершин» белые точки не рисуются, но за вершины и середины рёбер по-прежнему можно тянуть
-    const dots=$('#oPoints').checked;
+    const dots=$('#oPoints').checked&&$('#oBody').checked;
     const hd=(a,cls,key,r)=>`<circle class="hit" data-h="${key}" cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="12"/>`+(dots||(cls!=='hv'&&cls!=='hm')?`<circle class="${cls}" cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="${r}"/>`:'');
     const side=S.show==='low'?1:-1;
     body.edges.forEach((ed,i)=>{const m=lerp(body.V[ed.e[0]],body.V[ed.e[1]],.5);if(!piece||(dot(plane.n,m)-plane.d)*side<=1e-9*body.size)h+=hd(P(m),'hm','m'+i,3)});
@@ -1008,8 +1041,19 @@ function tiltSvg(P){
   const n=plane.n,nh=Math.hypot(n[0],n[1]),al=deg(Math.acos(Math.min(1,Math.abs(n[2]))));
   if(nh<1e-6||!sec.pts.length)return'';
   const COL='#7c2d12',pt=a=>a[0].toFixed(1)+' '+a[1].toFixed(1),R0=body.radius,gn=[n[0]/nh,n[1]/nh,0];
-  const K=sec.c,H=[K[0],K[1],0],T=sub(H,mul(gn,(dot(n,H)-plane.d)/nh));
+  let K=sec.c,H=[K[0],K[1],0],T=sub(H,mul(gn,(dot(n,H)-plane.d)/nh));
   let X,A,B,R,h='';
+  // плоскость режет основание — T в середине этой стороны сечения, K — где перпендикуляр к ней в плоскости выходит на контур
+  const eps=1e-6*R0,base=section(body,{n:[0,0,1],d:eps}),hits=[];
+  if(base.pts.length){const q=base.pts.map(x=>[x.p[0],x.p[1],0]),f=a=>dot(n,a)-plane.d;
+    for(let i=0;i<q.length;i++){const a=q[i],b=q[(i+1)%q.length],fa=f(a),fb=f(b);if((fa>0)!==(fb>0))hits.push(lerp(a,b,fa/(fa-fb)))}}
+  if(hits.length>=2){const t=[-gn[1],gn[0],0],ts=hits.map(x=>dot(x,t));
+    const Tm=lerp(hits[ts.indexOf(Math.min(...ts))],hits[ts.indexOf(Math.max(...ts))],.5),dc=norm(cross(n,t)),dir=dc[2]<0?mul(dc,-1):dc;
+    let lam=0;const sp=sec.pts.map(x=>x.p);
+    for(let i=0;i<sp.length;i++){const a=sp[i],ed=sub(sp[(i+1)%sp.length],a),cx=cross(dir,ed),c2=dot(cx,cx);if(c2<1e-12)continue;
+      const l=dot(cross(sub(a,Tm),ed),cx)/c2,mu=dot(cross(sub(a,Tm),dir),cx)/c2;if(mu>-1e-9&&mu<1+1e-9&&l>lam)lam=l}
+    if(lam>eps){T=Tm;K=add(T,mul(dir,lam));H=[K[0],K[1],0]}
+  }
   if(len(sub(T,H))<=R0*1.4&&K[2]>1e-6*R0){
     const t=[-gn[1],gn[0],0];
     h+=`<path d="M${pt(P(add(T,mul(t,R0*.8))))}L${pt(P(add(T,mul(t,-R0*.8))))}" stroke="#2563eb" stroke-width="1.4" stroke-dasharray="7 4"/>`;
@@ -1025,9 +1069,8 @@ function tiltSvg(P){
   const u1=norm(sub(A,X)),u2=norm(sub(B,X)),cs=Math.min(1,Math.max(-1,dot(u1,u2))),ph=Math.acos(cs),w2=norm(sub(u2,mul(u1,cs))),rad=R0*.22;
   const arc=idx(25).map(k=>P(add(X,add(mul(u1,Math.cos(ph*k/24)*rad),mul(w2,Math.sin(ph*k/24)*rad)))));
   h+=`<path d="M${arc.map(pt).join('L')}" fill="none" stroke="${COL}" stroke-width="2"/>`;
-  // подпись — снаружи треугольника, от вершины угла прочь
-  const x=P(X),m=P(lerp(A,B,.5));let dx=x[0]-m[0],dy=x[1]-m[1];const dl=Math.hypot(dx,dy)||1;
-  const tx=x[0]+dx/dl*26,ty=x[1]+dy/dl*18;
+  // подпись — внутри угла по биссектрисе, чтобы не спорить с длиной стороны сечения
+  const[tx,ty]=P(add(X,mul(norm(add(u1,u2)),rad*1.6)));
   return h+`<text class="ang" x="${tx.toFixed(1)}" y="${(ty+4).toFixed(1)}" text-anchor="middle">α = ${fmt(al,1)}°</text>`;
 }
 // высота фигуры: перпендикуляр к основанию с прямым углом; у наклонного параллелепипеда — из вершины A₁
@@ -1403,6 +1446,21 @@ $('#facts').addEventListener('click',e=>{if(e.target.closest('.how'))$('#howDlg'
 $('#howDlg .x').onclick=()=>$('#howDlg').close();
 $('#howDlg').addEventListener('click',e=>{if(e.target===$('#howDlg'))$('#howDlg').close()});
 $('#iso').onclick=()=>goView(45,ISO_EL,1);
+{ // подсказка: название кнопки-значка рядом с ней, видна 3 с
+  const tip=$('#tip');let cur=null,timer=0;
+  const hide=()=>{tip.classList.remove('show');cur=null;clearTimeout(timer)};
+  document.addEventListener('pointerover',e=>{
+    if(e.pointerType!=='mouse')return;
+    const b=e.target.closest('button[aria-label]:not(.fdbtn),#vnav g[aria-label]'); // у кнопок барабана подпись и так рядом
+    if(b===cur)return;hide();if(!b)return;
+    cur=b;tip.textContent=b.id==='vnC'||b.closest('#vnav')?'Вид: '+b.getAttribute('aria-label').toLowerCase():b.getAttribute('aria-label');
+    const r=b.getBoundingClientRect(),w=tip.offsetWidth,hh=tip.offsetHeight;
+    // у правого края — слева от кнопки, иначе под ней
+    let x,y;if(r.right>innerWidth-160){x=r.left-w-10;y=r.top+r.height/2-hh/2}else{x=r.left+r.width/2-w/2;y=r.bottom+8}
+    tip.style.left=Math.max(4,Math.min(innerWidth-w-4,x))+'px';tip.style.top=Math.max(4,Math.min(innerHeight-hh-4,y))+'px';
+    tip.classList.add('show');timer=setTimeout(hide,3000)});
+  document.addEventListener('pointerdown',hide);
+}
 $('#infoBox').addEventListener('toggle',()=>{if($('#infoBox').open)renderInfo()});
 new ResizeObserver(()=>{render();renderInfo()}).observe(document.body);
 
