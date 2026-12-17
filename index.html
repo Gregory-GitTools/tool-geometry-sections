@@ -353,7 +353,8 @@ const FIG={
   cube:{name:'Куб',params:[{k:'a',l:'Ребро a',v:4}],build:p=>boxMesh(p.a,p.a,p.a)},
   box:{name:'Прямоугольный параллелепипед',params:[{k:'a',l:'Длина AB = a',v:5},{k:'b',l:'Ширина AD = b',v:3},{k:'c',l:'Высота AA₁ = c',v:4}],build:p=>boxMesh(p.a,p.b,p.c)},
   slant:{name:'Наклонный параллелепипед',params:[{k:'a',l:'AB = a',v:5},{k:'b',l:'AD = b',v:3},{k:'g',l:'Угол BAD, °',v:70,min:10,max:170},{k:'l',l:'Боковое ребро AA₁',v:4},{k:'be',l:'Наклон ребра к основанию, °',v:60,min:10,max:90}],build:p=>slantMesh(p.a,p.b,p.g,p.l,p.be)},
-  prism:{name:'Правильная призма',params:[{k:'n',l:'Число сторон основания',v:3,int:1,min:3,max:8},{k:'a',l:'Сторона основания a',v:4},{k:'h',l:'Высота h',v:5}],build:p=>prismMesh(ngon(p.n,Rn(p.n,p.a),0),ngon(p.n,Rn(p.n,p.a),p.h),null,true)},
+  prism:{name:'Правильная призма',params:[{k:'n',l:'Число сторон основания',v:3,int:1,min:3,max:8},{k:'a',l:'Сторона основания a',v:4},{k:'h',l:'Высота h',v:5}],build:p=>{const t=p.n===3?(45-TURN)*RAD:undefined; // треугольная — ребром к зрителю, иначе грань в лоб и призма плоская
+    return prismMesh(ngon(p.n,Rn(p.n,p.a),0,t),ngon(p.n,Rn(p.n,p.a),p.h,t),null,true)}},
   pyramid:{name:'Правильная пирамида',params:[
     {k:'n',l:'Число сторон основания',v:4,int:1,min:3,max:8},{k:'a',l:'Сторона основания a',v:4},{k:'h',l:'Высота SO = h',v:5},
     {k:'L',l:'Боковое ребро',get:p=>Math.hypot(p.h,Rn(p.n,p.a)),set:(p,x)=>x>Rn(p.n,p.a)&&(p.h=Math.sqrt(x*x-Rn(p.n,p.a)**2))},
@@ -884,7 +885,7 @@ function render(){
   renderNav(r,u,w);
   const sc=S.zoom*Math.min(W,H)*0.40/body.radius,C=body.center;
   // высокое окно (телефон): фигура ниже круга видов, если снизу есть место
-  const R0=Math.min(W,H)*0.40,cy=Math.max(H/2,Math.min(H-R0-8,150+R0));
+  const R0=Math.min(W,H)*0.40,cy=H>W?Math.max(H/2,Math.min(H-R0-8,150+R0)):H/2;
   const P=p=>{const d=sub(p,C);return[W/2+dot(d,r)*sc,cy-dot(d,u)*sc]};viewC=[W/2,cy,R0];
   const pt=a=>a[0].toFixed(1)+' '+a[1].toFixed(1);
   const M=piece||body,front=M.F.map(f=>dot(f.n,w)>1e-9);
