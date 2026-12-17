@@ -48,12 +48,12 @@ input[type=number]{width:86px;text-align:right}
 .pt input:disabled{opacity:.35}
 /* панели слева сворачиваются по заголовку */
 .pnl{margin-top:10px}
-.pnl>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 8px 9px 10px;margin-bottom:6px;border-radius:8px;background:#eceff3;font-size:12px;white-space:nowrap;text-transform:uppercase;letter-spacing:.02em;color:var(--ink);font-weight:700;cursor:pointer;user-select:none}
+.pnl>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;height:42px;padding:0 8px 0 10px;margin-bottom:6px;border-radius:8px;background:#646a75;font-size:17px;white-space:nowrap;color:#fff;font-weight:600;text-shadow:0 0 3px #000,0 0 7px #000;cursor:pointer;user-select:none}
 .pnl>summary>span{min-width:0;overflow:hidden}
 .pnl>summary::-webkit-details-marker{display:none}
 .pnl>summary::after{content:'';flex:none;width:7px;height:7px;margin:0 5px 3px 0;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s}
 .pnl:not([open])>summary::after{transform:rotate(-45deg);margin:0 7px 0 0}
-.pnl>summary:hover{color:var(--plane)}
+.pnl>summary:hover{color:#dbe7ff}
 .lhead{display:flex;align-items:center;gap:8px;margin:16px 0 0;font-weight:600}
 .lhead i,#facts .chip{display:inline-block;width:16px;height:4px;border-radius:2px;flex:none}
 .tbtn:disabled{opacity:.35;cursor:default}
@@ -1570,7 +1570,7 @@ $('#gridStep').oninput=e=>{const v=parseFloat(e.target.value.replace(',','.'));i
   document.addEventListener('pointerdown',hide);
 }
 $('#infoBox').addEventListener('toggle',()=>{if($('#infoBox').open)renderInfo()});
-function fitHeads(){for(const e of document.querySelectorAll('.pnl>summary>span')){let f=12;e.style.fontSize='';while(e.scrollWidth>e.clientWidth&&f>9){f-=.5;e.style.fontSize=f+'px'}}}
+function fitHeads(){for(const e of document.querySelectorAll('.pnl>summary>span')){let f=17;e.style.fontSize='';while(e.scrollWidth>e.clientWidth&&f>12){f-=.5;e.style.fontSize=f+'px'}}}
 new ResizeObserver(()=>{render();renderInfo();fitHeads()}).observe(document.body);
 $('#fold').onclick=()=>{const f=document.querySelector('.app').classList.toggle('fold');$('#fold').setAttribute('aria-label',f?'Показать панель':'Скрыть панель');render()};
 
