@@ -23,8 +23,22 @@ html,body{margin:0;height:100%;font:14px/1.4 system-ui,-apple-system,"Segoe UI",
 .app.fold #fold svg{transform:scaleX(-1)}
 aside{overflow-y:auto;scrollbar-gutter:stable;padding:12px 14px 20px;background:#fff;border-right:1px solid var(--line)}
 main{position:relative;min-width:0;min-height:0;overflow:hidden}
-#view{width:calc(100% - 68px);height:100%;display:block;cursor:grab;touch-action:none;user-select:none}
+#view{position:relative;width:calc(100% - 68px);height:100%;display:block;cursor:grab;touch-action:none;user-select:none}
 #view.drag{cursor:grabbing}
+/* зверята за чертежом, пока фигура долго крутится по инерции */
+#fun{position:absolute;top:0;left:0;bottom:0;right:68px;overflow:hidden;pointer-events:none}
+#fun .fun{position:absolute}
+#fun svg{display:block;overflow:visible}
+#fun svg>g{stroke:#1d2430;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#fun .eye{transform-box:fill-box;transform-origin:center;animation:fEye 2.4s infinite}
+#fun .leg{transform-box:fill-box;transform-origin:50% 0;animation:fLeg .3s linear infinite}
+#fun .leg.b{animation-delay:-.15s}
+#fun .bob{animation:fBob .3s ease-in-out infinite}
+#fun .wing{transform-box:fill-box;transform-origin:50% 100%;animation:fWing .22s ease-in-out infinite alternate}
+@keyframes fEye{0%,44%,52%,100%{transform:scaleY(1)}48%{transform:scaleY(.12)}}
+@keyframes fLeg{0%,100%{transform:rotate(28deg)}50%{transform:rotate(-28deg)}}
+@keyframes fBob{50%{transform:translateY(-3px)}}
+@keyframes fWing{from{transform:scaleY(1)}to{transform:scaleY(-.8)}}
 h2{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:18px 0 8px;font-weight:600}
 select,input[type=number]{font:inherit;color:inherit;border:1px solid var(--line);border-radius:7px;padding:5px 7px;background:#fff;width:100%}
 input[type=number]{width:86px;text-align:right}
@@ -194,6 +208,7 @@ input[type=number]{width:86px;text-align:right}
   </details>
 </aside>
 <main>
+  <div id="fun" aria-hidden="true"></div>
   <svg id="view"></svg>
   <div id="strip"></div>
   <svg id="roll" viewBox="-68 -68 136 136"><g id="rollL" aria-label="Повернуть против часовой"><path d="M43.0 37.4A57 57 0 0 0 50.8 25.9" fill="none" stroke="transparent" stroke-width="16"/><path d="M43.0 37.4A57 57 0 0 0 50.8 25.9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M53.2 20.4L54.8 27.9L46.8 23.8Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></g><g id="rollR" aria-label="Повернуть по часовой"><path d="M37.4 43.0A57 57 0 0 1 25.9 50.8" fill="none" stroke="transparent" stroke-width="16"/><path d="M37.4 43.0A57 57 0 0 1 25.9 50.8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M20.4 53.2L27.9 54.8L23.8 46.8Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></g></svg>
@@ -1462,9 +1477,30 @@ function spinOf(a,b){
   return l>1e-12?{k:mul(ax,1/l),a:Math.acos(c)}:null}
 // инерция: фигура крутится дальше вокруг той же оси с той же скоростью, без затухания; любое нажатие или выбор вида останавливает
 function spin(om){
-  const k=norm(om),sp=Math.min(len(om),0.012);let t0=performance.now();
-  const step=now=>{const a=sp*(now-t0);t0=now;const{w,r}=camera();setCamera(rotAx(w,k,a),rotAx(r,k,a));render();anim=requestAnimationFrame(step)};
+  const k=norm(om),sp=Math.min(len(om),0.012);let t0=performance.now();funNext=Math.max(funNext,t0+5000);
+  const step=now=>{const a=sp*(now-t0);t0=now;const{w,r}=camera();setCamera(rotAx(w,k,a),rotAx(r,k,a));render();
+    if(!funBusy&&now>=funNext)funScene();anim=requestAnimationFrame(step)};
   anim=requestAnimationFrame(step)}
+// зверята из геометрических фигур: через 5 с вращения по очереди выглядывают, пробегают, пролетают
+const FUN_EYES='<ellipse class="eye" cx="-11" cy="-5" rx="3.6" ry="5.5" fill="#1d2430" stroke="none"/><ellipse class="eye" cx="11" cy="-5" rx="3.6" ry="5.5" fill="#1d2430" stroke="none"/>';
+const FUN_LEGS='<g stroke-width="5"><line class="leg" x1="-20" y1="4" x2="-20" y2="28"/><line class="leg b" x1="-12" y1="4" x2="-12" y2="28"/><line class="leg b" x1="16" y1="4" x2="16" y2="28"/><line class="leg" x1="24" y1="4" x2="24" y2="28"/></g>';
+const FUN={
+  catHead:'<svg width="88" height="80" viewBox="-44 -44 88 80"><g><path d="M-28-10-24-40-6-26ZM28-10 24-40 6-26Z" fill="#ffc48a"/><ellipse rx="30" ry="25" fill="#ffc48a"/><path d="M-23-30-21-24-15-27ZM23-30 21-24 15-27Z" fill="#ff8a8a" stroke="none"/>'+FUN_EYES+'<path d="M-3 6h6l-3 4Z" fill="#ff8a8a" stroke-width="1.2"/><path d="M0 10q-4 5-8 2M0 10q4 5 8 2M-14 7-34 3M-14 11-33 13M14 7 34 3M14 11 33 13" fill="none" stroke-width="1.3"/><path d="M-26 36a9 9 0 0 1 18 0ZM8 36a9 9 0 0 1 18 0Z" fill="#ffc48a"/></g></svg>',
+  dogHead:'<svg width="88" height="80" viewBox="-44 -44 88 80"><g><ellipse cy="-4" rx="25" ry="27" fill="#e8c9a0"/><ellipse cx="-27" cy="-8" rx="9" ry="19" transform="rotate(20 -27 -8)" fill="#8a6a4a"/><ellipse cx="27" cy="-8" rx="9" ry="19" transform="rotate(-20 27 -8)" fill="#8a6a4a"/>'+FUN_EYES.replace(/cy="-5"/g,'cy="-10"')+'<ellipse cy="11" rx="13" ry="9" fill="#fff3e0"/><ellipse cx="3" cy="20" rx="3" ry="4" fill="#ff8a8a" stroke-width="1.2"/><ellipse cy="6" rx="5" ry="3.5" fill="#1d2430"/><path d="M0 9v4q-4 4-8 1M0 13q4 4 8 1" fill="none" stroke-width="1.4"/><path d="M-26 36a9 9 0 0 1 18 0ZM8 36a9 9 0 0 1 18 0Z" fill="#e8c9a0"/></g></svg>',
+  catRun:'<svg width="160" height="90" viewBox="-64 -40 128 72"><g>'+FUN_LEGS+'<g class="bob"><path d="M-28-4C-44-8-48-26-56-30" fill="none" stroke-width="8"/><path d="M-28-4C-44-8-48-26-56-30" fill="none" stroke="#ffc48a" stroke-width="4"/><ellipse rx="32" ry="13" fill="#ffc48a"/><path d="M25-19 26-33 33-23ZM37-23 44-33 45-18Z" fill="#ffc48a"/><circle cx="34" cy="-12" r="12" fill="#ffc48a"/><circle cx="39" cy="-14" r="2" fill="#1d2430" stroke="none"/><circle cx="46" cy="-9" r="1.6" fill="#ff8a8a" stroke="none"/></g></g></svg>',
+  dogRun:'<svg width="160" height="90" viewBox="-64 -40 128 72"><g>'+FUN_LEGS+'<g class="bob"><path d="M-28-6Q-42-20-38-32" fill="none" stroke-width="8"/><path d="M-28-6Q-42-20-38-32" fill="none" stroke="#e8c9a0" stroke-width="4"/><rect x="-32" y="-12" width="64" height="24" rx="10" fill="#e8c9a0"/><circle cx="-10" cy="-3" r="5" fill="#8a6a4a" stroke="none"/><rect x="20" y="-32" width="26" height="24" rx="9" fill="#e8c9a0"/><rect x="38" y="-24" width="16" height="12" rx="5" fill="#fff3e0"/><ellipse cx="47" cy="-6" rx="2.5" ry="4" fill="#ff8a8a" stroke-width="1"/><circle cx="54" cy="-22" r="2.6" fill="#1d2430"/><circle cx="35" cy="-25" r="2" fill="#1d2430" stroke="none"/><ellipse cx="26" cy="-24" rx="5" ry="11" transform="rotate(15 26 -24)" fill="#8a6a4a"/></g></g></svg>',
+  bird:'<svg width="84" height="56" viewBox="-30 -26 60 40"><g stroke-width="1.6"><path d="M-12-2-24-8-22 4Z" fill="#5d8fe6"/><ellipse rx="13" ry="8" fill="#78aaff"/><circle cx="12" cy="-5" r="6" fill="#78aaff"/><path d="M17-7 25-4 17-1Z" fill="#ffc48a"/><circle cx="13.5" cy="-6.5" r="1.3" fill="#1d2430" stroke="none"/><path class="wing" d="M-7-2H5L-3-20Z" fill="#a9c8ff"/></g></svg>'};
+const FUN_SEQ=['catHead','dogRun','bird','dogHead','catRun','bird'];
+let funNext=0,funBusy=false,funI=0;
+function funScene(){
+  const box=$('#fun'),W=box.clientWidth,H=box.clientHeight,k=FUN_SEQ[funI++%FUN_SEQ.length],el=document.createElement('div');
+  el.className='fun';el.dataset.k=k;el.innerHTML=FUN[k];box.appendChild(el);funBusy=true;let a;
+  if(k.endsWith('Head')){el.style.left=Math.round(W*(.06+Math.random()*.3))+'px';el.style.bottom='0';
+    a=el.animate([{transform:'translateY(100%)'},{transform:'translateY(0)',offset:.2},{transform:'translateY(0)',offset:.8},{transform:'translateY(100%)'}],{duration:3600,easing:'ease-in-out'})}
+  else if(k==='bird'){el.style.left='0';el.style.top=Math.round(H*(.08+Math.random()*.15))+'px';
+    a=el.animate([{transform:'translate(-95px,0)'},{transform:`translate(${W*.35}px,-22px)`},{transform:`translate(${W*.7}px,14px)`},{transform:`translate(${W+10}px,-10px)`}],{duration:Math.max(2500,W*3.2)})}
+  else{el.style.left='0';el.style.bottom='2px';a=el.animate([{transform:'translateX(-170px)'},{transform:`translateX(${W+10}px)`}],{duration:Math.max(2200,W*2.6)})}
+  a.onfinish=()=>{el.remove();funBusy=false;funNext=performance.now()+1500}}
 const endDrag=()=>{if(drag&&drag.om&&performance.now()-drag.t<80&&len(drag.om)>1.5e-4)spin(drag.om);drag=null;hdrag=null;svg.classList.remove('drag','hdrag')};
 svg.addEventListener('pointerup',endDrag);svg.addEventListener('pointercancel',endDrag);
 svg.addEventListener('wheel',e=>{e.preventDefault();S.zoom=Math.max(.3,Math.min(5,S.zoom*Math.exp(-e.deltaY*0.0012)));render()},{passive:false});
