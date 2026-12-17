@@ -1498,10 +1498,23 @@ function renderNav(r,u,w){
   const F=$('#vnF');F.innerHTML=h;
   for(const t of F.querySelectorAll('text')){const g=t.parentNode,d=dot(CUBE.find(c=>c.k===g.dataset.view).n,w);condense(t,Math.max(26,d*72))}
 }
+// нажатая сторона мяча докатывается до середины кратчайшим поворотом — как мяч под рукой, без кульбитов;
+// в конце вид выравнивается: сторона ровно к зрителю, верх картинки — вдоль ближайшей оси куба
 function toView(k){
-  // сверху/снизу — не меняя стороны, с которой смотрели
-  if(k==='top'||k==='bottom')goView(TURN+90*Math.round((S.az-TURN)/90),k==='top'?90:-90);
-  else goView(...VIEWS[k]);
+  const n=CUBE.find(c=>c.k===k).n,{w,r,u}=camera();
+  const ax=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].filter(a=>Math.abs(dot(a,n))<.5);
+  // куда придёт «вправо» после кратчайшего поворота w→n, и ближайшая к нему ось
+  const kk=cross(w,n),sn=len(kk),t=Math.atan2(sn,dot(w,n)),r1=sn>1e-9?rotAx(r,mul(kk,1/sn),t):r;
+  const R1=ax.reduce((a,b)=>dot(b,r1)>dot(a,r1)?b:a),U1=cross(n,R1);
+  // поворот от текущих осей вида к новым: ось и угол
+  const B0=[r,u,w],B1=[R1,U1,n],M=[0,1,2].map(i=>[0,1,2].map(j=>B0.reduce((s,_,q)=>s+B1[q][i]*B0[q][j],0)));
+  const tr=M[0][0]+M[1][1]+M[2][2],ang=Math.acos(Math.max(-1,Math.min(1,(tr-1)/2)));
+  let axis=[M[2][1]-M[1][2],M[0][2]-M[2][0],M[1][0]-M[0][1]];
+  if(len(axis)<1e-9){if(ang<1e-6)return;const c=[0,1,2].map(i=>[M[0][i]+(i===0),M[1][i]+(i===1),M[2][i]+(i===2)]);axis=c.reduce((a,b)=>len(b)>len(a)?b:a)}
+  axis=norm(axis);cancelAnimationFrame(anim);const t0=performance.now();
+  const step=now=>{const q=Math.min(1,(now-t0)/420),e=1-(1-q)**3;
+    if(q===1)setCamera(n,R1);else{setCamera(rotAx(w,axis,ang*e),rotAx(r,axis,ang*e));anim=requestAnimationFrame(step)}render()};
+  anim=requestAnimationFrame(step);
 }
 $('#vnav').onclick=e=>{const g=e.target.closest('g[data-view]');if(g)toView(g.dataset.view)};
 // размеры фигуры на чертеже: нажатие на размер — ввод нового значения прямо там
