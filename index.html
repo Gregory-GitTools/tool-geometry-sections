@@ -1286,6 +1286,16 @@ function renderInfo(){
   const T=p=>[W/2+(p.x-(x0+x1)/2)*k,H/2-(p.y-(y0+y1)/2)*k];
   const Q=q.map(T),pt=a=>a[0].toFixed(1)+' '+a[1].toFixed(1);
   let h=`<defs><pattern id="hatch2" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="rgba(217,72,15,.10)"/><line x1="0" y1="0" x2="0" y2="7" stroke="rgba(217,72,15,.45)" stroke-width="1.2"/></pattern></defs>`;
+  // сетка и здесь: тот же шаг, нулевая точка (вершина или угол габарита) спроецирована на плоскость сечения, горизонталь — вдоль основания
+  if(S.grid.side&&S.grid.step>0&&sec.w){
+    const lo=[0,1,2].map(i=>Math.min(...body.V.map(v=>v[i]))),O3=S.grid.org?body.V[body.labels.indexOf(S.grid.org)]:lo;
+    const ox=dot(sub(O3,sec.c),sec.w),oy=dot(sub(O3,sec.c),sec.u),ga=S.grid.ang*RAD,e1=[Math.cos(ga),Math.sin(ga)],e2=[-e1[1],e1[0]],st=S.grid.step;
+    const pc=[(x0+x1)/2-ox,(y0+y1)/2-oy],R=Math.hypot(W,H)/k,c1=pc[0]*e1[0]+pc[1]*e1[1],c2=pc[0]*e2[0]+pc[1]*e2[1],K=Math.ceil(R/st);
+    if(2*K<=600){let d='';const at=(s1,s2)=>T({x:ox+e1[0]*s1+e2[0]*s2,y:oy+e1[1]*s1+e2[1]*s2});
+      for(let j=-K;j<=K;j++){const a1=(Math.round(c1/st)+j)*st,a2=(Math.round(c2/st)+j)*st;
+        d+=`M${pt(at(a1,c2-R))}L${pt(at(a1,c2+R))}M${pt(at(c1-R,a2))}L${pt(at(c1+R,a2))}`}
+      h+=`<path d="${d}" fill="none" stroke="#7d8796" stroke-width=".45" opacity=".75"/>`}
+  }
   h+=`<path d="M${Q.map(pt).join('L')}Z" fill="${$('#oHatch').checked?'url(#hatch2)':'rgba(217,72,15,.14)'}" stroke="#d9480f" stroke-width="2" stroke-linejoin="round"/>`;
   const cx=W/2,cy=H/2;let rows='',kind,extra='';
   if(!curve){
@@ -1506,10 +1516,10 @@ $('#facts').addEventListener('click',e=>{if(e.target.closest('.how'))$('#howDlg'
 $('#howDlg .x').onclick=()=>$('#howDlg').close();
 $('#howDlg').addEventListener('click',e=>{if(e.target===$('#howDlg'))$('#howDlg').close()});
 $('#iso').onclick=()=>goView(45,ISO_EL,1);
-$('#gridSide').onchange=e=>{S.grid.side=e.target.value;$('#gridStep').disabled=$('#gridAng').disabled=$('#gridOrg').disabled=!S.grid.side;render()};
-$('#gridOrg').onchange=e=>{S.grid.org=e.target.value;render()};
-$('#gridAng').oninput=e=>{const v=parseFloat(e.target.value.replace(',','.'));if(isFinite(v)){S.grid.ang=v;render()}};
-$('#gridStep').oninput=e=>{const v=parseFloat(e.target.value.replace(',','.'));if(v>0){S.grid.step=v;render()}};
+$('#gridSide').onchange=e=>{S.grid.side=e.target.value;$('#gridStep').disabled=$('#gridAng').disabled=$('#gridOrg').disabled=!S.grid.side;render();renderInfo()};
+$('#gridOrg').onchange=e=>{S.grid.org=e.target.value;render();renderInfo()};
+$('#gridAng').oninput=e=>{const v=parseFloat(e.target.value.replace(',','.'));if(isFinite(v)){S.grid.ang=v;render();renderInfo()}};
+$('#gridStep').oninput=e=>{const v=parseFloat(e.target.value.replace(',','.'));if(v>0){S.grid.step=v;render();renderInfo()}};
 { // подсказка: название кнопки-значка рядом с ней, видна 3 с
   const tip=$('#tip');let cur=null,timer=0;
   const hide=()=>{tip.classList.remove('show');cur=null;clearTimeout(timer)};
