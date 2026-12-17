@@ -1432,26 +1432,40 @@ function dragHandle(mx,my){
   S.pts=c;ptsShow.forEach(f=>f());update();
 }
 svg.addEventListener('pointerdown',e=>{
+  cancelAnimationFrame(anim); // остановить инерцию
   const chip=e.target.closest&&e.target.closest('.fd');
   if(chip)return
   const key=e.target.dataset&&e.target.dataset.h;
   if(key&&!body.curved){const i=grabHandle(key);if(i!==-1){hdrag={i};svg.setPointerCapture(e.pointerId);svg.classList.add('hdrag')}return}
-  drag={x:e.clientX,y:e.clientY};svg.setPointerCapture(e.pointerId);svg.classList.add('drag')});
+  drag={x:e.clientX,y:e.clientY,t:performance.now(),om:null};svg.setPointerCapture(e.pointerId);svg.classList.add('drag')});
 // поле ввода открывается по завершённому нажатию: на телефоне запоздалое «нажатие мыши» после касания иначе сразу снимает с него фокус
 svg.addEventListener('click',e=>{const chip=e.target.closest&&e.target.closest('.fd');if(chip)editDim(chip)});
 svg.addEventListener('pointermove',e=>{if(hdrag){const r=svg.getBoundingClientRect();dragHandle(e.clientX-r.left,e.clientY-r.top);return}if(!drag)return;
   // вращение как шар под рукой: движение мыши — поворот вокруг оси экрана поперёк движения (по горизонтали — вокруг вертикали);
   // движение по кругу вдали от центра фигуры — поворот картинки вокруг луча зрения; эллипсы и прочее — смесь
   const b=svg.getBoundingClientRect(),[cx,cy,R0]=viewC,vx=drag.x-b.left-cx,vy=cy-(drag.y-b.top),dx=e.clientX-drag.x,dy=drag.y-e.clientY;
-  drag={x:e.clientX,y:e.clientY};const vl=Math.hypot(vx,vy);if(!dx&&!dy)return;
+  const now=performance.now(),dt=now-drag.t,om0=drag.om;drag={x:e.clientX,y:e.clientY,t:now,om:om0};const vl=Math.hypot(vx,vy);if(!dx&&!dy)return;
   let tx=dx,ty=dy,rl=0;
   if(vl>1){const q=Math.min(1,vl/(R0*1.25))**2,t=(vx*dy-vy*dx)/vl;rl=q*t/vl;tx-=q*t*(-vy/vl);ty-=q*t*(vx/vl)}
   let {w,r,u}=camera();const tl=Math.hypot(tx,ty)*0.4*RAD;
   // фигура поворачивается за мышью — значит, взгляд поворачивается в обратную сторону
   if(tl>1e-9){const k=norm(add(mul(r,-ty),mul(u,tx)));w=rotAx(w,k,-tl);r=rotAx(r,k,-tl)}
   if(rl)r=rotAx(r,w,-rl);
-  setCamera(w,r);render()});
-const endDrag=()=>{drag=null;hdrag=null;svg.classList.remove('drag','hdrag')};
+  // скорость вращения (ось в пространстве × рад/мс) — для инерции после отпускания
+  const c0=camera();setCamera(w,r);const c1=camera(),o=spinOf([c0.w,c0.r,c0.u],[c1.w,c1.r,c1.u]);
+  if(dt>0&&o){const v=mul(o.k,o.a/Math.max(dt,8));drag.om=om0?add(mul(om0,.4),mul(v,.6)):v}
+  render()});
+// поворот, переводящий базис a в базис b: ось и угол
+function spinOf(a,b){
+  const M=[0,1,2].map(i=>[0,1,2].map(j=>a.reduce((s,_,n)=>s+b[n][i]*a[n][j],0)));
+  const c=Math.max(-1,Math.min(1,(M[0][0]+M[1][1]+M[2][2]-1)/2)),ax=[M[2][1]-M[1][2],M[0][2]-M[2][0],M[1][0]-M[0][1]],l=len(ax);
+  return l>1e-12?{k:mul(ax,1/l),a:Math.acos(c)}:null}
+// инерция: фигура крутится дальше вокруг той же оси с той же скоростью, без затухания; любое нажатие или выбор вида останавливает
+function spin(om){
+  const k=norm(om),sp=Math.min(len(om),0.012);let t0=performance.now();
+  const step=now=>{const a=sp*(now-t0);t0=now;const{w,r}=camera();setCamera(rotAx(w,k,a),rotAx(r,k,a));render();anim=requestAnimationFrame(step)};
+  anim=requestAnimationFrame(step)}
+const endDrag=()=>{if(drag&&drag.om&&performance.now()-drag.t<80&&len(drag.om)>1.5e-4)spin(drag.om);drag=null;hdrag=null;svg.classList.remove('drag','hdrag')};
 svg.addEventListener('pointerup',endDrag);svg.addEventListener('pointercancel',endDrag);
 svg.addEventListener('wheel',e=>{e.preventDefault();S.zoom=Math.max(.3,Math.min(5,S.zoom*Math.exp(-e.deltaY*0.0012)));render()},{passive:false});
 const VIEWS={front:[TURN,0],right:[90+TURN,0],left:[-90+TURN,0],back:[180+TURN,0],top:[TURN,90],bottom:[TURN,-90]};
