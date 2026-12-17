@@ -13,7 +13,14 @@
 :root{--ink:#1d2430;--muted:#6b7280;--line:#d8dde5;--accent:#d9480f;--plane:#2563eb;--bg:#f6f7f9;--soft:#eef1f5}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
-.app{display:grid;grid-template-columns:340px 1fr;height:100vh}
+.app{position:relative;display:grid;grid-template-columns:340px 1fr;height:100vh}
+.app.fold{grid-template-columns:0 1fr}
+.app.fold aside{visibility:hidden;padding:0;border:0}
+#fold{position:absolute;z-index:6;top:12px;left:347px;width:26px;height:42px;padding:0;border:0;border-radius:8px;background:#eceff3;color:#4b5563;cursor:pointer;display:grid;place-items:center}
+#fold:hover{color:var(--plane)}
+#fold svg{width:14px;height:14px}
+.app.fold #fold{left:6px}
+.app.fold #fold svg{transform:scaleX(-1)}
 aside{overflow-y:auto;scrollbar-gutter:stable;padding:12px 14px 20px;background:#fff;border-right:1px solid var(--line)}
 main{position:relative;min-width:0;min-height:0;overflow:hidden}
 #view{width:calc(100% - 68px);height:100%;display:block;cursor:grab;touch-action:none;user-select:none}
@@ -145,11 +152,12 @@ input[type=number]{width:86px;text-align:right}
 #facts .warn{color:var(--accent)}
 .lab{font:italic 600 15px "Times New Roman",Georgia,serif;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
 .dim{font:600 12px system-ui,sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3.5px;stroke-linejoin:round;fill:var(--accent)}
-@media (max-width:1050px){.app{grid-template-columns:1fr;height:auto}main{height:72vh;order:-1}aside{border:0}}
+@media (max-width:1050px){.app{grid-template-columns:1fr;height:auto}main{height:72vh;order:-1}aside{border:0}#fold{display:none}.app.fold{grid-template-columns:1fr}.app.fold aside{visibility:visible;padding:12px 14px 20px}}
 </style>
 </head>
 <body>
 <div class="app">
+<button id="fold" type="button" aria-label="Скрыть панель"><svg viewBox="0 0 14 14"><path d="M9 2 4 7l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <aside>
   <h1>Сечения фигур</h1>
   <details class="pnl" open><summary><span>Фигура · <span id="figName"></span></span></summary>
@@ -1562,6 +1570,7 @@ $('#gridStep').oninput=e=>{const v=parseFloat(e.target.value.replace(',','.'));i
 }
 $('#infoBox').addEventListener('toggle',()=>{if($('#infoBox').open)renderInfo()});
 new ResizeObserver(()=>{render();renderInfo()}).observe(document.body);
+$('#fold').onclick=()=>{const f=document.querySelector('.app').classList.toggle('fold');$('#fold').setAttribute('aria-label',f?'Показать панель':'Скрыть панель');render()};
 
 setFigure(S.fig);
 </script>
