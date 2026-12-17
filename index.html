@@ -48,12 +48,12 @@ input[type=number]{width:86px;text-align:right}
 .pt input:disabled{opacity:.35}
 /* панели слева сворачиваются по заголовку */
 .pnl{margin-top:10px}
-.pnl>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;height:42px;padding:0 8px 0 10px;margin-bottom:6px;border-radius:8px;background:#646a75;font-size:17px;white-space:nowrap;color:#fff;font-weight:600;text-shadow:0 0 3px #000,0 0 7px #000;cursor:pointer;user-select:none}
+.pnl>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;height:35px;padding:0 8px 0 10px;margin-bottom:6px;border-radius:8px;background:#eceff3;font-size:12px;white-space:nowrap;text-transform:uppercase;letter-spacing:.02em;color:var(--ink);font-weight:700;cursor:pointer;user-select:none}
 .pnl>summary>span{min-width:0;overflow:hidden}
 .pnl>summary::-webkit-details-marker{display:none}
 .pnl>summary::after{content:'';flex:none;width:7px;height:7px;margin:0 5px 3px 0;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s}
 .pnl:not([open])>summary::after{transform:rotate(-45deg);margin:0 7px 0 0}
-.pnl>summary:hover{color:#dbe7ff}
+.pnl>summary:hover{color:var(--plane)}
 .lhead{display:flex;align-items:center;gap:8px;margin:16px 0 0;font-weight:600}
 .lhead i,#facts .chip{display:inline-block;width:16px;height:4px;border-radius:2px;flex:none}
 .tbtn:disabled{opacity:.35;cursor:default}
@@ -107,7 +107,7 @@ input[type=number]{width:86px;text-align:right}
 /* кнопки ниже открытого барабана уезжают вниз на его высоту и остаются нажимаемыми */
 .tbtn.pushed{z-index:65}
 /* подсказка у кнопки при наведении мыши — на 3 с */
-#tip{position:fixed;z-index:90;max-width:240px;padding:5px 9px;border-radius:7px;background:#1d2430;color:#fff;font-size:13px;line-height:1.3;pointer-events:none;box-shadow:0 3px 10px rgba(0,0,0,.25);opacity:0;transition:opacity .15s}
+#tip{position:fixed;z-index:90;white-space:nowrap;color:#fff;font-weight:600;font-size:17px;line-height:1.3;text-shadow:0 0 3px #000,0 0 7px #000;pointer-events:none;opacity:0;transition:opacity .15s}
 #tip.show{opacity:1}
 .tbtn.on{background:var(--soft);box-shadow:inset 0 2px 5px rgba(0,0,0,.13)}
 #view .fd{cursor:pointer}
@@ -1564,13 +1564,13 @@ $('#gridStep').oninput=e=>{const v=parseFloat(e.target.value.replace(',','.'));i
     cur=b;tip.textContent=b.getAttribute('aria-label');
     const r=b.getBoundingClientRect(),w=tip.offsetWidth,hh=tip.offsetHeight;
     // у правого края — слева от кнопки, иначе под ней
-    let x,y;if(r.right>innerWidth-160){x=r.left-w-10;y=r.top+r.height/2-hh/2}else{x=r.left+r.width/2-w/2;y=r.bottom+8}
+    let x,y;if(r.right>innerWidth-160){x=r.left-w-14;y=r.top+r.height/2-hh/2}else{x=r.left+r.width/2-w/2;y=r.bottom+8}
     tip.style.left=Math.max(4,Math.min(innerWidth-w-4,x))+'px';tip.style.top=Math.max(4,Math.min(innerHeight-hh-4,y))+'px';
     tip.classList.add('show');timer=setTimeout(hide,3000)});
   document.addEventListener('pointerdown',hide);
 }
 $('#infoBox').addEventListener('toggle',()=>{if($('#infoBox').open)renderInfo()});
-function fitHeads(){for(const e of document.querySelectorAll('.pnl>summary>span')){let f=17;e.style.fontSize='';while(e.scrollWidth>e.clientWidth&&f>12){f-=.5;e.style.fontSize=f+'px'}}}
+function fitHeads(){for(const e of document.querySelectorAll('.pnl>summary>span')){let f=12;e.style.fontSize='';while(e.scrollWidth>e.clientWidth&&f>9){f-=.5;e.style.fontSize=f+'px'}}}
 new ResizeObserver(()=>{render();renderInfo();fitHeads()}).observe(document.body);
 // память положения: левая колонка и панели (по умолчанию всё свёрнуто)
 const app=document.querySelector('.app'),pnls=[...document.querySelectorAll('.pnl')],mem=JSON.parse(localStorage.getItem('sections-ui')||'{}');
