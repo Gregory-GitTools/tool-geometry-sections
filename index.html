@@ -16,16 +16,15 @@ html,body{margin:0;height:100%;font:14px/1.4 system-ui,-apple-system,"Segoe UI",
 .app{position:relative;display:grid;grid-template-columns:340px 1fr;height:100vh}
 .app.fold{grid-template-columns:0 1fr}
 .app.fold aside{visibility:hidden;padding:0;border:0}
-#fold{position:absolute;z-index:6;top:12px;left:347px;width:26px;height:42px;padding:0;border:0;border-radius:8px;background:#eceff3;color:#4b5563;cursor:pointer;display:grid;place-items:center}
+#fold{position:absolute;z-index:6;top:12px;left:347px;height:38px;padding:0 12px 0 8px;border:0;border-radius:8px;background:#eceff3;color:var(--ink);font:700 15px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-transform:uppercase;letter-spacing:.02em;cursor:pointer;display:flex;align-items:center;gap:6px}
 #fold:hover{color:var(--plane)}
-#fold svg{width:14px;height:14px}
+#fold svg{width:14px;height:14px;flex:none}
 .app.fold #fold{left:6px}
 .app.fold #fold svg{transform:scaleX(-1)}
 aside{overflow-y:auto;scrollbar-gutter:stable;padding:12px 14px 20px;background:#fff;border-right:1px solid var(--line)}
 main{position:relative;min-width:0;min-height:0;overflow:hidden}
 #view{width:calc(100% - 68px);height:100%;display:block;cursor:grab;touch-action:none;user-select:none}
 #view.drag{cursor:grabbing}
-h1{font-size:17px;margin:2px 0 6px}
 h2{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:18px 0 8px;font-weight:600}
 select,input[type=number]{font:inherit;color:inherit;border:1px solid var(--line);border-radius:7px;padding:5px 7px;background:#fff;width:100%}
 input[type=number]{width:86px;text-align:right}
@@ -48,9 +47,9 @@ input[type=number]{width:86px;text-align:right}
 .pt input:disabled{opacity:.35}
 /* панели слева сворачиваются по заголовку */
 .pnl{margin-top:10px}
-.pnl>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;height:38px;padding:0 8px 0 10px;margin-bottom:6px;border-radius:8px;background:#eceff3;font-size:15px;white-space:nowrap;text-transform:uppercase;letter-spacing:.02em;color:var(--ink);font-weight:700;cursor:pointer;user-select:none}
-.pnl>summary>span{min-width:0;overflow:hidden}
-#figPre[hidden]{display:none}
+.pnl:first-child{margin-top:0}
+.pnl>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px;padding:6px 8px 6px 10px;margin-bottom:6px;border-radius:8px;background:#eceff3;font-size:15px;line-height:1.25;text-transform:uppercase;letter-spacing:.02em;color:var(--ink);font-weight:700;cursor:pointer;user-select:none}
+.pnl>summary>span{min-width:0}
 .pnl>summary::-webkit-details-marker{display:none}
 .pnl>summary::after{content:'';flex:none;width:7px;height:7px;margin:0 5px 3px 0;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s}
 .pnl:not([open])>summary::after{transform:rotate(-45deg);margin:0 7px 0 0}
@@ -159,10 +158,9 @@ input[type=number]{width:86px;text-align:right}
 </head>
 <body>
 <div class="app fold">
-<button id="fold" type="button" aria-label="Показать панель"><svg viewBox="0 0 14 14"><path d="M9 2 4 7l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<button id="fold" type="button" aria-label="Показать панель"><svg viewBox="0 0 14 14"><path d="M9 2 4 7l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Размеры</button>
 <aside>
-  <h1>Сечения фигур</h1>
-  <details class="pnl"><summary><span><span id="figPre">Фигура · </span><span id="figName"></span></span></summary>
+  <details class="pnl"><summary><span>Фигура · <span id="figName"></span></span></summary>
   <div id="params"></div>
   <div class="row"><label for="gridSide">Сетка</label><select id="gridSide" style="width:auto"><option value="">Нет</option><option value="screen">На плоскости</option><option value="bottom">Снизу</option><option value="top">Сверху</option><option value="front">Спереди</option><option value="back">Сзади</option><option value="right">Справа</option><option value="left">Слева</option></select><input type="number" id="gridStep" aria-label="Шаг сетки" min="0.1" step="0.1" value="1" disabled></div>
   <div class="row"><label for="gridOrg">Нулевая точка сетки</label><select id="gridOrg" style="width:auto" disabled></select></div>
@@ -590,7 +588,7 @@ const SET_ITEMS=[{icon:'<svg viewBox="-24 -24 48 48"><rect x="-10" y="-18" width
     else toast('Меню браузера ⋮ → «Установить приложение» или «Добавить на главный экран»')}}];
 makeDrum($('#drSet'),SET_ITEMS,i=>{SET_ITEMS[i].act();return true},()=>0);
 function setFigure(k){
-  S.fig=k;$('#figBtn').innerHTML=figIcon(k);$('#figName').textContent=FIG[k].name;fitHeads();$('#figBtn').setAttribute('aria-label','Фигура: '+FIG[k].name);S.p={};for(const q of FIG[k].params)if(!q.get)S.p[q.k]=q.v;
+  S.fig=k;$('#figBtn').innerHTML=figIcon(k);$('#figName').textContent=FIG[k].name;$('#figBtn').setAttribute('aria-label','Фигура: '+FIG[k].name);S.p={};for(const q of FIG[k].params)if(!q.get)S.p[q.k]=q.v;
   buildParams();rebuildBody(true);
 }
 // новое значение размера (из панели или с чертежа); false — недопустимое
@@ -718,7 +716,7 @@ function paintTask(){
   for(const[box,btn,k]of[['#secBox','#drSec','sec'],['#linesBox','#drLines','lines'],['#dihBox','#drDih','dih']]){$(box).hidden=t!==k;$(btn).hidden=t!==k}
   $('#drMode').innerHTML=m.icon;$('#drMode').setAttribute('aria-label','Режим: '+m.name);
   $('#taskTitle').textContent={sec:'Секущая плоскость',lines:'Прямые',dih:'Двугранный угол'}[t];
-  $('#infoTitle').textContent=t==='sec'?'Сечение в натуральную величину':'Вычисления';$('#shape').style.display=t==='sec'?'':'none';fitHeads();
+  $('#infoTitle').textContent=t==='sec'?'Сечение в натуральную величину':'Вычисления';$('#shape').style.display=t==='sec'?'':'none';
   for(const b of $('#lcount').children)b.classList.toggle('on',+b.dataset.v===S.nl);
 }
 function setMode(m){
@@ -1561,7 +1559,7 @@ $('#gridStep').oninput=e=>{const v=parseFloat(e.target.value.replace(',','.'));i
   const hide=()=>{tip.classList.remove('show');cur=null;clearTimeout(timer)};
   document.addEventListener('pointerover',e=>{
     if(e.pointerType!=='mouse')return;
-    const b=e.target.closest('button[aria-label]:not(.fdbtn)'); // у кнопок барабана и граней мяча подпись и так видна
+    const b=e.target.closest('button[aria-label]:not(.fdbtn):not(#fold)'); // у кнопок барабана и граней мяча подпись и так видна
     if(b===cur)return;hide();if(!b)return;
     cur=b;tip.textContent=b.getAttribute('aria-label');
     const r=b.getBoundingClientRect(),w=tip.offsetWidth,hh=tip.offsetHeight;
@@ -1572,12 +1570,7 @@ $('#gridStep').oninput=e=>{const v=parseFloat(e.target.value.replace(',','.'));i
   document.addEventListener('pointerdown',hide);
 }
 $('#infoBox').addEventListener('toggle',()=>{if($('#infoBox').open)renderInfo()});
-function fitHeads(){for(const e of document.querySelectorAll('.pnl>summary>span')){
-  const fit=m=>{let f=15;e.style.fontSize='';while(e.scrollWidth>e.clientWidth&&f>m){f-=.5;e.style.fontSize=f+'px'}return e.scrollWidth<=e.clientWidth};
-  const pre=e.querySelector('#figPre');if(pre)pre.hidden=false;
-  if(!fit(13)&&pre){pre.hidden=true;fit(10)} // длинное название фигуры — без «Фигура ·», зато крупнее
-}}
-new ResizeObserver(()=>{render();renderInfo();fitHeads()}).observe(document.body);
+new ResizeObserver(()=>{render();renderInfo()}).observe(document.body);
 // память положения: левая колонка и панели (по умолчанию всё свёрнуто)
 const app=document.querySelector('.app'),pnls=[...document.querySelectorAll('.pnl')],mem=JSON.parse(localStorage.getItem('sections-ui')||'{}');
 function setFold(f){app.classList.toggle('fold',f);$('#fold').setAttribute('aria-label',f?'Показать панель':'Скрыть панель')}
