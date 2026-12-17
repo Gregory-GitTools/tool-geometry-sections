@@ -69,9 +69,9 @@ input[type=number]{width:86px;text-align:right}
 /* круг видов: крест делит на 4 сектора — грань, которая повернётся к зрителю; в середине «Спереди» */
 #vnav{position:absolute;z-index:5;top:8px;right:76px;width:134px;height:134px;pointer-events:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.18))}
 #vnav g{pointer-events:auto;cursor:pointer}
-#vnav path,#vnav circle{fill:var(--f,#fff);fill-opacity:.95;stroke:#c3cad5;stroke-width:1}
-#vnav g:hover path,#vnav g:hover circle{fill-opacity:1;stroke:#aab3c0;filter:brightness(1.03)}
-#vnav g:active path,#vnav g:active circle,#vnav .on circle{filter:brightness(.93)}
+#vnav path{fill:var(--f);stroke:#fff;stroke-width:1.6;stroke-linejoin:round}
+#vnav .ball{fill:#fff;stroke:#aab3c0;stroke-width:1}
+#vnav .gloss{pointer-events:none;stroke:none}
 #vnav text{font:700 12.5px "Roboto Condensed","Arial Narrow",sans-serif-condensed,system-ui,sans-serif;font-stretch:condensed;fill:var(--ink);text-anchor:middle;dominant-baseline:central;pointer-events:none}
 /* изометрия: в свободном углу над кругом видов, без кнопки — только три луча; в изометрии лучи бледнеют */
 #iso{position:absolute;z-index:6;top:2px;right:70px;width:30px;height:30px;padding:0;display:grid;place-items:center;border:0;background:none;color:var(--ink);cursor:pointer}
@@ -1424,39 +1424,52 @@ function goView(az,el,zoom=S.zoom){
     if(k===1){S.az=((az%360)+360)%360;S.el=el;S.roll=0;S.zoom=zoom}else anim=requestAnimationFrame(step);render()};
   anim=requestAnimationFrame(step);
 }
-// круг видов: в каждом секторе — грань, нормаль которой ближе всего к этому направлению на экране;
-// нажатие поворачивает фигуру этой гранью к зрителю
+// мяч видов: шесть граней куба, натянутых на шар, поворачивается вместе с фигурой;
+// нажатие на грань поворачивает фигуру этой гранью к зрителю
 const CUBE=[{k:'front',n:[1,0,0],t:'Спереди'},{k:'back',n:[-1,0,0],t:'Сзади'},{k:'right',n:[0,1,0],t:'Справа'},{k:'left',n:[0,-1,0],t:'Слева'},{k:'top',n:[0,0,1],t:'Сверху'},{k:'bottom',n:[0,0,-1],t:'Снизу'}];
-// цвет грани в круге: спереди — салатовый, сверху — красный, снизу — синий, справа — оранжевый, слева — зелёный (очень светлые)
-const FCOL={front:'#e8f7c2',top:'#ffd6d6',bottom:'#d6e6ff',right:'#ffe3c7',left:'#cff0da',back:'#eceef2'};
-const NAV={U:[0,1,-90],R:[1,0,0],D:[0,-1,90],L:[-1,0,180]};
-{ // сектора круга: от угла c-45° до c+45°, между внешней и внутренней окружностью
-  const R=65,r=24,pt=(rad,deg)=>`${(rad*Math.cos(deg*RAD)).toFixed(2)} ${(rad*Math.sin(deg*RAD)).toFixed(2)}`;
-  $('#vnav').innerHTML=Object.entries(NAV).map(([id,[,,c]])=>{const m=(R+r)/2+1;
-    return `<g id="vn${id}"><path d="M${pt(R,c-45)}A${R} ${R} 0 0 1 ${pt(R,c+45)}L${pt(r,c+45)}A${r} ${r} 0 0 0 ${pt(r,c-45)}Z"/><text x="${(m*Math.cos(c*RAD)).toFixed(1)}" y="${(m*Math.sin(c*RAD)).toFixed(1)}"></text></g>`}).join('')+
-    `<g id="vnC" data-view="front" aria-label="Спереди" style="--f:${FCOL.front}"><circle r="${r-2}"/><text style="font-size:11px">СПЕРЕДИ</text></g>`;
-  condense($('#vnC text'),36);
+// цвет грани: спереди — салатовый, сверху — красный, снизу — синий, справа — оранжевый, слева — зелёный, сзади — серый
+const FCOL={front:'#c3ea5c',top:'#ff8a8a',bottom:'#78aaff',right:'#ffad5c',left:'#3fbf7a',back:'#b9c0cc'};
+const BALL=64;
+for(const f of CUBE){ // граница грани: квадрат на кубе, точки прижаты к шару
+  const a=f.n[2]?[1,0,0]:[0,0,1],b=cross(f.n,a),N=10,q=[];
+  for(const[s0,t0,s1,t1]of[[-1,-1,1,-1],[1,-1,1,1],[1,1,-1,1],[-1,1,-1,-1]])
+    for(let i=0;i<N;i++){const k=i/N;q.push(norm(add(f.n,add(mul(a,s0+(s1-s0)*k),mul(b,t0+(t1-t0)*k)))))}
+  f.q=q;
 }
-// сжатый шрифт есть не везде — поджимаем буквы сами, чтобы подпись помещалась в свой сектор
+$('#vnav').innerHTML=`<circle class="ball" r="${BALL}"/><g id="vnF"></g>`+
+  `<defs><radialGradient id="vnG" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#1d2430" stop-opacity=".22"/></radialGradient></defs>`+
+  `<circle class="gloss" r="${BALL}" fill="url(#vnG)"/>`;
+// сжатый шрифт есть не везде — поджимаем буквы сами, чтобы подпись помещалась на свою грань
 function condense(t,max){t.removeAttribute('textLength');const w=t.getComputedTextLength();if(!w)return;
   t.setAttribute('textLength',Math.min(w*.84,max).toFixed(1));t.setAttribute('lengthAdjust','spacingAndGlyphs')}
 function renderNav(r,u,w){
-  for(const[id,[x,y]]of Object.entries(NAV)){
-    const d=add(mul(r,x),mul(u,y)),f=CUBE.reduce((a,b)=>dot(b.n,d)>dot(a.n,d)?b:a),g=$('#vn'+id);
-    g.dataset.view=f.k;g.style.setProperty('--f',FCOL[f.k]);g.lastChild.textContent=f.t.toUpperCase();g.setAttribute('aria-label',f.t);
-    condense(g.lastChild,x?36:56);
+  const pr=p=>(dot(p,r)*BALL).toFixed(1)+' '+(-dot(p,u)*BALL).toFixed(1);
+  let h='';
+  for(const f of CUBE){
+    // видимая часть грани: отрезаем заднюю половину шара, по краю шара — дуга
+    const out=[],q=f.q,n=q.length;
+    for(let i=0;i<n;i++){const A=q[i],B=q[(i+1)%n],da=dot(A,w),db=dot(B,w);
+      if(da>=0)out.push(A);
+      if((da>=0)!==(db>=0)){const X=norm(add(A,mul(sub(B,A),da/(da-db))));X.rim=1;out.push(X)}}
+    if(out.length<3)continue;
+    const pts=[];
+    for(let i=0;i<out.length;i++){const A=out[i],B=out[(i+1)%out.length];pts.push(A);
+      if(A.rim&&B.rim){const t=Math.acos(Math.max(-1,Math.min(1,dot(A,B))));for(let j=1;j<12;j++){const k=j/12;pts.push(norm(add(mul(A,Math.sin((1-k)*t)),mul(B,Math.sin(k*t)))))}}}
+    // подпись — в центре видимой части грани, чтобы у края шара не вылезала
+    const xy=pts.map(p=>[dot(p,r)*BALL,-dot(p,u)*BALL]);let A=0,cx=0,cy=0;
+    for(let i=0;i<xy.length;i++){const[x0,y0]=xy[i],[x1,y1]=xy[(i+1)%xy.length],c=x0*y1-x1*y0;A+=c;cx+=(x0+x1)*c;cy+=(y0+y1)*c}
+    const d=dot(f.n,w),lab=d>.15&&Math.abs(A)>1?`<text x="${(cx/3/A).toFixed(1)}" y="${(cy/3/A).toFixed(1)}" opacity="${Math.min(1,(d-.15)*3).toFixed(2)}">${f.t.toUpperCase()}</text>`:'';
+    h+=`<g data-view="${f.k}" style="--f:${FCOL[f.k]}"><path d="M${pts.map(pr).join('L')}Z"/>${lab}</g>`;
   }
-  // середина — грань, которая сейчас ближе всех повёрнута к зрителю; нажатие ставит её прямо
-  const f=CUBE.reduce((a,b)=>dot(b.n,w)>dot(a.n,w)?b:a),c=$('#vnC');
-  if(c.dataset.view!==f.k){c.dataset.view=f.k;c.style.setProperty('--f',FCOL[f.k]);c.lastChild.textContent=f.t.toUpperCase();c.setAttribute('aria-label',f.t);condense(c.lastChild,36)}
-  c.classList.toggle('on',dot(f.n,w)>1-1e-6&&Math.abs(S.roll)<1e-6);
+  const F=$('#vnF');F.innerHTML=h;
+  for(const t of F.querySelectorAll('text')){const g=t.parentNode,d=dot(CUBE.find(c=>c.k===g.dataset.view).n,w);condense(t,Math.max(20,d*52))}
 }
 function toView(k){
   // сверху/снизу — не меняя стороны, с которой смотрели
   if(k==='top'||k==='bottom')goView(TURN+90*Math.round((S.az-TURN)/90),k==='top'?90:-90);
   else goView(...VIEWS[k]);
 }
-$('#vnav').onclick=e=>{const g=e.target.closest('g');if(g)toView(g.dataset.view)};
+$('#vnav').onclick=e=>{const g=e.target.closest('g[data-view]');if(g)toView(g.dataset.view)};
 // размеры фигуры на чертеже: нажатие на размер — ввод нового значения прямо там
 $('#oFig').onchange=()=>{closeDim();render()};
 let fdKey=null,fdAt=0;
@@ -1483,9 +1496,9 @@ $('#gridStep').oninput=e=>{const v=parseFloat(e.target.value.replace(',','.'));i
   const hide=()=>{tip.classList.remove('show');cur=null;clearTimeout(timer)};
   document.addEventListener('pointerover',e=>{
     if(e.pointerType!=='mouse')return;
-    const b=e.target.closest('button[aria-label]:not(.fdbtn),#vnav g[aria-label]'); // у кнопок барабана подпись и так рядом
+    const b=e.target.closest('button[aria-label]:not(.fdbtn)'); // у кнопок барабана и граней мяча подпись и так видна
     if(b===cur)return;hide();if(!b)return;
-    cur=b;tip.textContent=b.id==='vnC'||b.closest('#vnav')?'Вид: '+b.getAttribute('aria-label').toLowerCase():b.getAttribute('aria-label');
+    cur=b;tip.textContent=b.getAttribute('aria-label');
     const r=b.getBoundingClientRect(),w=tip.offsetWidth,hh=tip.offsetHeight;
     // у правого края — слева от кнопки, иначе под ней
     let x,y;if(r.right>innerWidth-160){x=r.left-w-10;y=r.top+r.height/2-hh/2}else{x=r.left+r.width/2-w/2;y=r.bottom+8}
